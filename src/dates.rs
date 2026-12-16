@@ -258,14 +258,24 @@ pub fn local_offset_seconds() -> i64 {
     0
 }
 
+fn local_unix_seconds(unix_seconds: u64, offset_seconds: i64) -> Option<i64> {
+    i64::try_from(unix_seconds)
+        .ok()?
+        .checked_add(offset_seconds)
+}
+
 /// The local date serial of a Unix time, given the local UTC offset.
 pub fn local_day(unix_seconds: u64, offset_seconds: i64) -> i64 {
-    (unix_seconds as i64 + offset_seconds).div_euclid(86_400)
+    local_unix_seconds(unix_seconds, offset_seconds)
+        .unwrap_or(i64::MAX)
+        .div_euclid(86_400)
 }
 
 /// Local `HH:MM` of a Unix time.
 pub fn local_time(unix_seconds: u64, offset_seconds: i64) -> String {
-    let seconds = (unix_seconds as i64 + offset_seconds).rem_euclid(86_400);
+    let seconds = local_unix_seconds(unix_seconds, offset_seconds)
+        .unwrap_or(0)
+        .rem_euclid(86_400);
     format!("{:02}:{:02}", seconds / 3600, seconds % 3600 / 60)
 }
 
@@ -283,6 +293,9 @@ mod tests {
         assert_eq!(local_time(late, 3 * 3600), "02:30");
         assert_eq!(local_time(late, -5 * 3600), "18:30");
         assert!(local_offset_seconds().abs() <= 14 * 3600);
+        // Out-of-range Unix timestamps must not overflow or panic.
+        assert_eq!(local_time(i64::MAX as u64, 3 * 3600), "00:00");
+        assert!(local_day(u64::MAX, 3 * 3600) >= 0);
         assert_eq!(local_offset_seconds() % 60, 0);
     }
 

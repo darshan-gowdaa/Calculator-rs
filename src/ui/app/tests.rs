@@ -424,3 +424,98 @@ fn keyboard_press_triggers_and_clears_keypress_flash(cx: &mut TestAppContext) {
         assert_eq!(app.key_flash, None);
     });
 }
+
+#[gpui::test]
+fn all_pages_and_editors_render_across_viewports_and_zooms(cx: &mut TestAppContext) {
+    let (window, view) = demo(cx);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    for (viewport, zoom) in [
+        (minimum_window_size(), 1.0_f32),
+        (minimum_window_size(), 1.25_f32),
+        (size(px(700.), px(700.)), 1.0_f32),
+        (size(px(1040.), px(810.)), 1.0_f32),
+    ] {
+        visual.simulate_resize(viewport);
+        visual.update(|w, cx| {
+            view.update(cx, |app, cx| {
+                app.notebook.zoom = zoom;
+                app.unit_menu = Some(3);
+                app.open_page(Page::Currency, w, cx);
+            });
+        });
+        visual.run_until_parked();
+        visual.update(|w, cx| w.draw(cx).clear());
+
+        visual.update(|w, cx| {
+            view.update(cx, |app, cx| {
+                app.unit_menu = Some(1);
+                app.open_page(Page::Converter, w, cx);
+            });
+        });
+        visual.run_until_parked();
+        visual.update(|w, cx| w.draw(cx).clear());
+
+        visual.update(|w, cx| {
+            view.update(cx, |app, cx| {
+                app.unit_menu = None;
+                app.open_page(Page::Formulas, w, cx);
+                app.edit_formula(calculator_rs::formulas::builtins()[0].clone(), w, cx);
+            });
+        });
+        visual.run_until_parked();
+        visual.update(|w, cx| w.draw(cx).clear());
+
+        visual.update(|w, cx| {
+            view.update(cx, |app, cx| {
+                app.draft_form = None;
+                app.notebook.scientific = true;
+                app.open_page(Page::Calculator, w, cx);
+            });
+        });
+        visual.run_until_parked();
+        visual.update(|w, cx| w.draw(cx).clear());
+
+        for page in [Page::Programmer, Page::Graph, Page::Notes, Page::Dates] {
+            visual.update(|w, cx| {
+                view.update(cx, |app, cx| app.open_page(page, w, cx));
+            });
+            visual.run_until_parked();
+            visual.update(|w, cx| w.draw(cx).clear());
+        }
+        for panel in [
+            super::Panel::History,
+            super::Panel::Help,
+            super::Panel::Updates,
+            super::Panel::Settings,
+        ] {
+            visual.update(|w, cx| {
+                view.update(cx, |app, cx| app.open_panel(panel, w, cx));
+            });
+            visual.run_until_parked();
+            visual.update(|w, cx| w.draw(cx).clear());
+        }
+    }
+}
+
+#[gpui::test]
+fn notes_sum_overflow_and_history_delete_do_not_panic(cx: &mut TestAppContext) {
+    let (window, view) = demo(cx);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_keystrokes("up");
+    visual.update(|_, cx| {
+        view.update(cx, |app, cx| {
+            app.notebook.clear_unpinned_history();
+            cx.notify();
+        });
+    });
+    visual.simulate_keystrokes("up");
+    visual.update(|w, cx| {
+        view.update(cx, |app, cx| {
+            *app.notebook.notes.current() =
+                "70000000000000000000000000000\n70000000000000000000000000000".into();
+            app.open_page(Page::Notes, w, cx);
+        });
+    });
+    visual.run_until_parked();
+    visual.update(|w, cx| w.draw(cx).clear());
+}

@@ -199,6 +199,7 @@ impl Calc {
             .child(self.title("Math notes"))
             .child(
                 row()
+                    .flex_wrap()
                     .gap_2()
                     .when(count > 1, |r| {
                         r.child(
@@ -240,18 +241,18 @@ impl Calc {
         let text = pages.texts.get(index).map_or("", String::as_str);
         let results = notes::evaluate(text, &self.notebook, &self.notes.rates);
         let running_sum = {
-            let mut sum = rust_decimal::Decimal::ZERO;
+            let mut sum = Some(rust_decimal::Decimal::ZERO);
             let mut count = 0usize;
             for line in &results {
                 if let Line::Result(raw) = line {
                     let clean = raw.replace(['\u{A0}', '≈', ' '], "").replace(',', ".");
                     if let Ok(num) = clean.parse::<rust_decimal::Decimal>() {
-                        sum += num;
+                        sum = sum.and_then(|s| s.checked_add(num));
                         count += 1;
                     }
                 }
             }
-            (count >= 2).then(|| {
+            sum.filter(|_| count >= 2).map(|sum| {
                 let raw = sum.normalize().to_string();
                 (self.notebook.show(&raw), self.notebook.copy_text(&raw))
             })
@@ -266,7 +267,9 @@ impl Calc {
             "monospace"
         };
         let gutter = column()
-            .w(rems(3.))
+            .w(rems(2.3))
+            .min_w(px(30.))
+            .flex_shrink_0()
             .pr_2()
             .text_right()
             .text_sm()
@@ -282,31 +285,36 @@ impl Calc {
                     .child((i + 1).to_string())
             }));
         let answers = column()
-            .w(relative(if self.narrow_layout { 0.43 } else { 0.37 }))
+            .w(relative(if self.narrow_layout { 0.40 } else { 0.36 }))
             .max_w(rems(24.))
-            .min_w(px(108.))
+            .min_w(px(104.))
             .flex_shrink_0()
+            .overflow_hidden()
             .bg(p.bg)
             .border_l_1()
             .border_color(p.line)
             .font_family(mono)
             .when(self.narrow_layout, |c| c.text_sm())
-            .text_right()
             .children(results.into_iter().enumerate().map(|(i, result)| {
                 let (color, value) = match result {
                     Line::Note => (p.muted, String::new()),
                     Line::Result(value) => (p.accent, value),
                     Line::Error(message) => (p.danger, message),
                 };
+                let wide = value.chars().count() > 16;
                 div()
                     .id(("note-answer", i))
                     .debug_selector(move || format!("note-answer-{i}"))
+                    .w_full()
                     .h(line)
                     .flex_shrink_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .when(!wide, |d| d.text_right())
+                    .when(wide, |d| d.text_left())
                     .px_2()
                     .line_height(line)
                     .text_color(color)
-                    .truncate()
                     .child(value.clone())
                     .when(!value.is_empty(), |d| {
                         d.tooltip(move |w, cx| Tooltip::new(value.clone()).build(w, cx))
@@ -328,6 +336,7 @@ impl Calc {
             .child(
                 div()
                     .flex()
+                    .w_full()
                     .min_h_full()
                     .h(line * text.split('\n').count() as f32)
                     .child(gutter)
@@ -373,6 +382,8 @@ impl Calc {
                             app.notice = Some(app.tr("Result copied"));
                         },
                     )
+                    .max_w_full()
+                    .overflow_hidden()
                     .rounded(super::m3::RADIUS_FULL)
                     .text_xs(),
                 )
@@ -390,6 +401,8 @@ impl Calc {
                     .border_color(p.text)
                     .child(
                         row()
+                            .flex_wrap()
+                            .gap_2()
                             .bg(p.bg)
                             .text_color(p.muted)
                             .text_sm()

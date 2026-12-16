@@ -471,7 +471,10 @@ pub fn rollback_with(
         .filter(|version| Version::parse(version).is_ok())
         .ok_or("The previous version could not be started, so it was not restored")?;
     let current = std::fs::read(exe).map_err(|e| e.to_string())?;
-    let directory = exe.parent().unwrap_or(Path::new("."));
+    let directory = exe
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
     let mut staged = tempfile::Builder::new()
         .prefix("calculator-rs-rollback-")
         .suffix(std::env::consts::EXE_SUFFIX)
@@ -522,7 +525,10 @@ fn replace_running(staged: &Path) -> Result<(), String> {
             return Ok(());
         }
         // Staged on another file system: copy beside the program, then rename.
-        let directory = exe.parent().unwrap_or(Path::new("."));
+        let directory = exe
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
         let copy = tempfile::Builder::new()
             .prefix(".calculator-rs-replace-")
             .tempfile_in(directory)

@@ -111,8 +111,10 @@ impl Calc {
                                             },
                                         )
                                         .flex_1()
-                                        .min_w(px(96.))
-                                        .h(px(42.))
+                                        .min_w(px(92.))
+                                        .min_h(rems(2.6))
+                                        .px_2()
+                                        .py_2()
                                         .text_xs()
                                         .when(
                                             selected,
@@ -160,8 +162,9 @@ impl Calc {
                                         },
                                     )
                                     .flex_1()
-                                    .min_w(px(96.))
-                                    .h(px(42.))
+                                    .min_w(px(76.))
+                                    .min_h(rems(2.6))
+                                    .py_2()
                                     .text_xs()
                                     .when(selected, |b| {
                                         b.bg(p.accent)
@@ -214,7 +217,7 @@ impl Calc {
                             .flex_wrap()
                             .child(
                                 div()
-                                    .w(px(124.))
+                                    .w(rems(8.5))
                                     .bg(p.key)
                                     .rounded(m3::RADIUS_FULL)
                                     .px_2()
@@ -367,10 +370,13 @@ impl Calc {
             .child(
                 self.settings_tile(1, 3).child(
                     row()
+                        .flex_wrap()
                         .gap_3()
                         .justify_between()
                         .child(
                             div()
+                                .flex_1()
+                                .min_w(px(120.))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .child(self.tr("Group digits")),
                         )
@@ -545,7 +551,7 @@ impl Calc {
             .child(self.settings_section("Personalization"))
             .child(personalization_group)
             .when(cfg!(windows), |content| {
-                let assigned = self.key_probe.assigned_to_us || super::key_binding::assigned();
+                let assigned = self.key_probe.assigned_to_us;
                 let key_status = if self.key_probe.hid_calculator_key {
                     self.tr("Dedicated HID Calculator key detected on your keyboard.")
                 } else if self.key_probe.keyboard_present() {
@@ -635,6 +641,7 @@ impl Calc {
             .child(numbers_group)
             .child(
                 row()
+                    .flex_wrap()
                     .justify_between()
                     .gap_2()
                     .child(self.settings_section("Keyboard shortcuts"))
@@ -1078,7 +1085,7 @@ impl Calc {
                 row().gap_4().flex_wrap().child(pfp_spinner).child(
                     column()
                         .flex_1()
-                        .min_w(px(190.))
+                        .min_w(px(150.))
                         .gap_1()
                         .child(
                             div()
@@ -1086,8 +1093,12 @@ impl Calc {
                                 .font_weight(FontWeight::BOLD)
                                 .child("Darshan Gowda G S"),
                         )
-                        .child(p.label("@darshan-gowdaa"))
-                        .child(p.label("https://www.darshan-gowdaa.tech/"))
+                        .child(p.label("@darshan-gowdaa").min_w_0().overflow_hidden())
+                        .child(
+                            p.label("https://www.darshan-gowdaa.tech/")
+                                .min_w_0()
+                                .overflow_hidden(),
+                        )
                         .child(div().text_sm().text_color(p.muted).child(format!(
                             "calculator-rs {} · MIT License",
                             env!("CARGO_PKG_VERSION")

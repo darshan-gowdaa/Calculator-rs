@@ -192,7 +192,7 @@ impl Calc {
                     self.history_draft = Some(draft);
                     entries.len() - 1
                 }
-                Some(index) => index.saturating_sub(1),
+                Some(index) => index.min(entries.len().saturating_sub(1)).saturating_sub(1),
             };
             self.history_cursor = Some(next);
             self.committed = None;
@@ -294,6 +294,7 @@ impl Calc {
     ) -> bool {
         let key = keystroke.key.as_str();
         let m = keystroke.modifiers;
+        let search_focused = self.search.read(cx).focus_handle(cx).is_focused(window);
         let text_preview = keystroke
             .key_char
             .as_deref()
@@ -305,7 +306,7 @@ impl Calc {
             && !m.control
             && !m.platform
             && !m.alt
-            && !self.search.read(cx).focus_handle(cx).is_focused(window)
+            && !search_focused
             && let Some(action) = calc_key_action(key, text_preview)
         {
             self.flash_key(action, cx);
@@ -342,9 +343,10 @@ impl Calc {
             }
             return true;
         }
-        if let Some(command) = Command::ALL
-            .into_iter()
-            .find(|&command| binding(&self.notebook.shortcuts, command) == Some(&name))
+        if !self.show_welcome
+            && let Some(command) = Command::ALL
+                .into_iter()
+                .find(|&command| binding(&self.notebook.shortcuts, command) == Some(&name))
         {
             match command {
                 Command::Page(page) => self.open_page(page, window, cx),
@@ -370,10 +372,12 @@ impl Calc {
             if self.pending_history.take().is_some() {
                 return true;
             }
-            if self.search.read(cx).focus_handle(cx).is_focused(window)
-                && !self.search.read(cx).value().is_empty()
-            {
+            if search_focused && !self.search.read(cx).value().is_empty() {
                 Self::set(&self.search, "", window, cx);
+                return true;
+            }
+            if search_focused {
+                self.focus_expression(window, cx);
                 return true;
             }
             if self.panel != Panel::Workspace {
@@ -428,6 +432,8 @@ impl Calc {
             && !m.alt
             && self.panel == Panel::Workspace
             && self.page == Page::Calculator
+            && !self.show_welcome
+            && !search_focused
         {
             self.calc_action("negate", window, cx);
             return true;
@@ -439,6 +445,7 @@ impl Calc {
             && self.panel == Panel::Workspace
             && self.page == Page::Calculator
             && !self.show_welcome
+            && !search_focused
         {
             self.calc_action("clear_entry", window, cx);
             return true;
@@ -447,6 +454,7 @@ impl Calc {
             && !m.control
             && !m.platform
             && !m.alt
+            && !search_focused
             && self.step_history(key == "up", window, cx)
         {
             return true;
@@ -461,14 +469,13 @@ impl Calc {
             && !m.alt
             && self.panel == Panel::Workspace
             && self.page == Page::Calculator
+            && !self.show_welcome
+            && !search_focused
         {
             self.calc_action("negate", window, cx);
             return true;
         }
-        if self.panel != Panel::Workspace
-            || self.page != Page::Calculator
-            || self.search.read(cx).focus_handle(cx).is_focused(window)
-        {
+        if self.panel != Panel::Workspace || self.page != Page::Calculator || search_focused {
             return false;
         }
         let editor = self.expression.read(cx).focus_handle(cx).is_focused(window);
@@ -484,6 +491,10 @@ impl Calc {
         }
         if m.control || m.platform || m.alt {
             return false;
+        }
+        if key == "backspace" && !editor {
+            self.calc_action("backspace", window, cx);
+            return true;
         }
         if key == "enter" && !editor {
             self.calculate(window, cx);

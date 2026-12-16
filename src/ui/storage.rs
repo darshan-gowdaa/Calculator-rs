@@ -29,10 +29,26 @@ impl Storage {
     }
 
     fn load(path: PathBuf) -> Result<(Self, Notebook), String> {
-        let values: BTreeMap<String, String> = match std::fs::read_to_string(&path) {
-            Ok(raw) => ron::from_str(&raw).map_err(|e| e.to_string())?,
-            Err(error) if error.kind() == ErrorKind::NotFound => BTreeMap::new(),
+        const MAX_NOTEBOOK_BYTES: usize = 8 * 1024 * 1024;
+        let raw = match std::fs::File::open(&path) {
+            Ok(file) => {
+                let mut buf = Vec::new();
+                std::io::Read::read_to_end(
+                    &mut std::io::Read::take(file, (MAX_NOTEBOOK_BYTES + 1) as u64),
+                    &mut buf,
+                )
+                .map_err(|e| e.to_string())?;
+                if buf.len() > MAX_NOTEBOOK_BYTES {
+                    return Err("Saved data exceeds the 8 MiB limit.".into());
+                }
+                Some(String::from_utf8(buf).map_err(|e| e.to_string())?)
+            }
+            Err(error) if error.kind() == ErrorKind::NotFound => None,
             Err(error) => return Err(error.to_string()),
+        };
+        let values: BTreeMap<String, String> = match raw {
+            Some(raw) => ron::from_str(&raw).map_err(|e| e.to_string())?,
+            None => BTreeMap::new(),
         };
         let notebook = values
             .get(NOTEBOOK)

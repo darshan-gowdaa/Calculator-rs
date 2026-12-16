@@ -218,6 +218,7 @@ impl Calc {
                             .child(
                                 div()
                                     .flex_1()
+                                    .min_w_0()
                                     .text_lg()
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .child(self.tr(&formula.name)),
@@ -321,27 +322,32 @@ impl Calc {
                                     };
                                     let copy = copy_text(&text, &unit, output.format);
                                     row()
+                                        .flex_wrap()
                                         .gap_2()
                                         .child(
                                             div()
                                                 .flex_1()
-                                                .min_w_0()
+                                                .min_w(px(120.))
+                                                .overflow_hidden()
                                                 .text_color(p.accent)
                                                 .text_size(rems(1.6))
                                                 .child(text),
                                         )
-                                        .child(self.button(
-                                            ("copy-formula", i),
-                                            self.tr("Copy"),
-                                            false,
-                                            cx,
-                                            move |app, _, cx| {
-                                                cx.write_to_clipboard(ClipboardItem::new_string(
-                                                    copy.clone(),
-                                                ));
-                                                app.notice = Some(app.tr("Result copied"));
-                                            },
-                                        ))
+                                        .child(
+                                            self.button(
+                                                ("copy-formula", i),
+                                                self.tr("Copy"),
+                                                false,
+                                                cx,
+                                                move |app, _, cx| {
+                                                    cx.write_to_clipboard(
+                                                        ClipboardItem::new_string(copy.clone()),
+                                                    );
+                                                    app.notice = Some(app.tr("Result copied"));
+                                                },
+                                            )
+                                            .flex_shrink_0(),
+                                        )
                                 }
                                 Err(error) => row().text_color(p.danger).child(self.tr(error)),
                             };
@@ -359,7 +365,12 @@ impl Calc {
             .into_any_element()
     }
 
-    fn edit_formula(&mut self, formula: Formula, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn edit_formula(
+        &mut self,
+        formula: Formula,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if formula.id.is_empty() && self.notebook.formulas.len() >= formulas::MAX_FORMULAS {
             self.notice = Some("A formula file can contain at most 200 formulas".into());
             return;
@@ -453,9 +464,10 @@ impl Calc {
                                 false,
                                 cx,
                                 move |app, _, _| {
-                                    if let Some(draft) = &mut app.draft_form {
-                                        let kind = &mut draft.inputs[i].kind;
-                                        *kind = if *kind == Kind::Date {
+                                    if let Some(draft) = &mut app.draft_form
+                                        && let Some(input) = draft.inputs.get_mut(i)
+                                    {
+                                        input.kind = if input.kind == Kind::Date {
                                             Kind::Number
                                         } else {
                                             Kind::Date
@@ -469,7 +481,9 @@ impl Calc {
                                 false,
                                 cx,
                                 move |app, _, _| {
-                                    if let Some(draft) = &mut app.draft_form {
+                                    if let Some(draft) = &mut app.draft_form
+                                        && i < draft.inputs.len()
+                                    {
                                         draft.inputs.remove(i);
                                     }
                                 },
@@ -501,18 +515,21 @@ impl Calc {
                     .gap_2()
                     .child(
                         row()
+                            .flex_wrap()
                             .gap_2()
                             .child(field("Name", &output.name))
                             .child(field("Label", &output.label)),
                     )
                     .child(
                         row()
+                            .flex_wrap()
                             .gap_2()
                             .child(field("Expression", &output.value))
                             .child(field("Unit", &output.unit)),
                     )
                     .child(
                         row()
+                            .flex_wrap()
                             .gap_2()
                             .children(Format::ALL.map(|format| {
                                 self.button(
@@ -521,8 +538,10 @@ impl Calc {
                                     output.format == format,
                                     cx,
                                     move |app, _, _| {
-                                        if let Some(draft) = &mut app.draft_form {
-                                            draft.outputs[i].format = format;
+                                        if let Some(draft) = &mut app.draft_form
+                                            && let Some(output) = draft.outputs.get_mut(i)
+                                        {
+                                            output.format = format;
                                         }
                                     },
                                 )
@@ -534,7 +553,9 @@ impl Calc {
                                 false,
                                 cx,
                                 move |app, _, _| {
-                                    if let Some(draft) = &mut app.draft_form {
+                                    if let Some(draft) = &mut app.draft_form
+                                        && i < draft.outputs.len()
+                                    {
                                         draft.outputs.remove(i);
                                     }
                                 },

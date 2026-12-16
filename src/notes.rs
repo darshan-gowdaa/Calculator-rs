@@ -113,15 +113,18 @@ fn looks_like_math(expr: &str) -> bool {
 fn conversion(expr: &str) -> Option<(&str, &str, &str)> {
     let lower = expr.to_ascii_lowercase();
     let (left, right) = lower.rsplit_once(" to ")?;
+    let right_offset = expr.len() - right.len();
+    let leading_ws = right.len() - right.trim_start().len();
+    let to_trimmed = right.trim();
     let left = left.trim_end();
-    let to = right.trim();
     let from = ["imp gal", "fl oz"]
         .into_iter()
         .find(|unit| left.ends_with(unit))
         .or_else(|| left.split_whitespace().next_back())?;
     let amount = expr.get(..left.strip_suffix(from)?.len())?.trim_end();
     let from = expr.get(amount.len()..left.len())?.trim();
-    let to = expr.get(expr.len().checked_sub(to.len())?..)?;
+    let to_start = right_offset + leading_ws;
+    let to = expr.get(to_start..to_start + to_trimmed.len())?;
     (!amount.is_empty() && !to.is_empty()).then_some((amount, from, to))
 }
 
@@ -142,6 +145,7 @@ fn convert(
         };
         if let (Some(a), Some(b)) = (find(from), find(to)) {
             value.number = units::convert(value.number, category, a, b)?;
+            value.approximate |= value.number.scale() > 10;
             return Ok((value, format!(" {}", group.units[b].symbol), false));
         }
     }

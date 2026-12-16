@@ -131,21 +131,28 @@ impl Calc {
                                             .w_full()
                                             .justify_between()
                                             .gap_2()
-                                            .child(row().gap_2().child(div().child(code)).when(
-                                                !name.is_empty(),
-                                                |r| {
-                                                    r.child(
-                                                        div()
-                                                            .text_sm()
-                                                            .text_color(if selected {
-                                                                p.selected_text
-                                                            } else {
-                                                                p.muted
-                                                            })
-                                                            .child(name),
-                                                    )
-                                                },
-                                            ))
+                                            .child(
+                                                row()
+                                                    .flex_1()
+                                                    .min_w_0()
+                                                    .gap_2()
+                                                    .child(div().flex_shrink_0().child(code))
+                                                    .when(!name.is_empty(), |r| {
+                                                        r.child(
+                                                            div()
+                                                                .flex_1()
+                                                                .min_w_0()
+                                                                .overflow_hidden()
+                                                                .text_sm()
+                                                                .text_color(if selected {
+                                                                    p.selected_text
+                                                                } else {
+                                                                    p.muted
+                                                                })
+                                                                .child(name),
+                                                        )
+                                                    }),
+                                            )
                                             .when(selected, |r| {
                                                 r.child(super::theme::icon(
                                                     "check",
@@ -211,11 +218,11 @@ impl Calc {
                             );
                             let len = rendered.chars().count();
                             let font = if self.narrow_layout && len > 12 {
-                                1.45
+                                1.25
                             } else if len > 18 {
-                                1.65
+                                1.55
                             } else if len > 11 {
-                                1.95
+                                1.9
                             } else {
                                 2.3
                             };
@@ -225,7 +232,9 @@ impl Calc {
                                 .child(
                                     div()
                                         .flex_1()
-                                        .min_w(px(160.))
+                                        .min_w(px(120.))
+                                        .overflow_hidden()
+                                        .line_height(rems(font * 1.15))
                                         .text_size(rems(font))
                                         .text_color(p.accent)
                                         .child(rendered),
@@ -270,29 +279,50 @@ impl Calc {
                                         conversion_text(&self.notebook, rate),
                                         code
                                     );
+                                    let content = if self.narrow_layout {
+                                        column()
+                                            .w_full()
+                                            .items_start()
+                                            .gap_1()
+                                            .child(div().text_sm().child(currency_label(code)))
+                                            .child(
+                                                div()
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .text_color(if selected {
+                                                        p.selected_text
+                                                    } else {
+                                                        p.accent
+                                                    })
+                                                    .child(amount_text),
+                                            )
+                                            .into_any_element()
+                                    } else {
+                                        row()
+                                            .w_full()
+                                            .justify_between()
+                                            .gap_2()
+                                            .child(
+                                                div()
+                                                    .flex_1()
+                                                    .min_w(px(120.))
+                                                    .child(currency_label(code)),
+                                            )
+                                            .child(
+                                                div()
+                                                    .flex_shrink_0()
+                                                    .text_color(if selected {
+                                                        p.selected_text
+                                                    } else {
+                                                        p.accent
+                                                    })
+                                                    .child(amount_text),
+                                            )
+                                            .into_any_element()
+                                    };
                                     Some(super::m3::tile_corners(
                                         self.control(
                                             ("currency-row", i),
-                                            row()
-                                                .w_full()
-                                                .justify_between()
-                                                .gap_2()
-                                                .child(
-                                                    div()
-                                                        .flex_1()
-                                                        .min_w_0()
-                                                        .child(currency_label(code)),
-                                                )
-                                                .child(
-                                                    div()
-                                                        .flex_shrink_0()
-                                                        .text_color(if selected {
-                                                            p.selected_text
-                                                        } else {
-                                                            p.accent
-                                                        })
-                                                        .child(amount_text),
-                                                ),
+                                            content,
                                             selected,
                                             cx,
                                             move |app, _, _| {
@@ -373,6 +403,7 @@ impl Calc {
                     .gap_3()
                     .child(
                         row()
+                            .flex_wrap()
                             .justify_between()
                             .gap_2()
                             .child(p.label(self.tr("From date")))
@@ -400,6 +431,7 @@ impl Calc {
                     })
                     .child(
                         row()
+                            .flex_wrap()
                             .justify_between()
                             .gap_2()
                             .child(p.label(self.tr("To date")))
@@ -589,11 +621,11 @@ impl Calc {
                             );
                             let len = rendered.chars().count();
                             let font = if self.narrow_layout && len > 12 {
-                                1.45
+                                1.25
                             } else if len > 18 {
-                                1.65
+                                1.55
                             } else if len > 11 {
-                                1.95
+                                1.9
                             } else {
                                 2.3
                             };
@@ -603,7 +635,9 @@ impl Calc {
                                 .child(
                                     div()
                                         .flex_1()
-                                        .min_w(px(160.))
+                                        .min_w(px(120.))
+                                        .overflow_hidden()
+                                        .line_height(rems(font * 1.15))
                                         .text_color(p.accent)
                                         .text_size(rems(font))
                                         .child(rendered),
@@ -632,29 +666,50 @@ impl Calc {
                                         conversion_text(&self.notebook, converted),
                                         unit.symbol
                                     );
+                                    let content = if self.narrow_layout {
+                                        column()
+                                            .w_full()
+                                            .items_start()
+                                            .gap_1()
+                                            .child(div().text_sm().child(self.tr(unit.name)))
+                                            .child(
+                                                div()
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .text_color(if selected {
+                                                        p.selected_text
+                                                    } else {
+                                                        p.accent
+                                                    })
+                                                    .child(val_text),
+                                            )
+                                            .into_any_element()
+                                    } else {
+                                        row()
+                                            .w_full()
+                                            .justify_between()
+                                            .gap_2()
+                                            .child(
+                                                div()
+                                                    .flex_1()
+                                                    .min_w(px(120.))
+                                                    .child(self.tr(unit.name)),
+                                            )
+                                            .child(
+                                                div()
+                                                    .flex_shrink_0()
+                                                    .text_color(if selected {
+                                                        p.selected_text
+                                                    } else {
+                                                        p.accent
+                                                    })
+                                                    .child(val_text),
+                                            )
+                                            .into_any_element()
+                                    };
                                     Some(super::m3::tile_corners(
                                         self.control(
                                             ("conversion-row", i),
-                                            row()
-                                                .w_full()
-                                                .justify_between()
-                                                .gap_2()
-                                                .child(
-                                                    div()
-                                                        .flex_1()
-                                                        .min_w_0()
-                                                        .child(self.tr(unit.name)),
-                                                )
-                                                .child(
-                                                    div()
-                                                        .flex_shrink_0()
-                                                        .text_color(if selected {
-                                                            p.selected_text
-                                                        } else {
-                                                            p.accent
-                                                        })
-                                                        .child(val_text),
-                                                ),
+                                            content,
                                             selected,
                                             cx,
                                             move |app, _, _| {
@@ -738,16 +793,28 @@ impl Calc {
                                     .justify_between()
                                     .gap_2()
                                     .child(
-                                        row().gap_2().child(div().child(self.tr(unit.name))).child(
-                                            div()
-                                                .text_sm()
-                                                .text_color(if selected {
-                                                    p.selected_text
-                                                } else {
-                                                    p.muted
-                                                })
-                                                .child(unit.symbol),
-                                        ),
+                                        row()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .gap_2()
+                                            .child(
+                                                div()
+                                                    .flex_1()
+                                                    .min_w_0()
+                                                    .overflow_hidden()
+                                                    .child(self.tr(unit.name)),
+                                            )
+                                            .child(
+                                                div()
+                                                    .flex_shrink_0()
+                                                    .text_sm()
+                                                    .text_color(if selected {
+                                                        p.selected_text
+                                                    } else {
+                                                        p.muted
+                                                    })
+                                                    .child(unit.symbol),
+                                            ),
                                     )
                                     .when(selected, |r| {
                                         r.child(super::theme::icon("check", p.selected_text))
@@ -820,26 +887,24 @@ impl Calc {
                 row()
                     .gap_2()
                     .flex_wrap()
-                    .child(
-                        row()
-                            .gap_1()
-                            .children(programmer::SIZES.iter().enumerate().map(|(i, &bits)| {
-                                let selected = word.bits == bits;
-                                super::m3::tile_corners(
-                                    self.button(
-                                        ("bits", bits as usize),
-                                        format!("{bits} bit"),
-                                        selected,
-                                        cx,
-                                        move |app, window, cx| {
-                                            app.set_word(bits, app.word.signed, window, cx)
-                                        },
-                                    ),
-                                    super::m3::row_corners(i, programmer::SIZES.len()),
+                    .child(row().gap_1().flex_wrap().children(
+                        programmer::SIZES.iter().enumerate().map(|(i, &bits)| {
+                            let selected = word.bits == bits;
+                            super::m3::tile_corners(
+                                self.button(
+                                    ("bits", bits as usize),
+                                    format!("{bits} bit"),
                                     selected,
-                                )
-                            })),
-                    )
+                                    cx,
+                                    move |app, window, cx| {
+                                        app.set_word(bits, app.word.signed, window, cx)
+                                    },
+                                ),
+                                super::m3::row_corners(i, programmer::SIZES.len()),
+                                selected,
+                            )
+                        }),
+                    ))
                     .child(div().flex_1())
                     .child(
                         row().gap_1().children(
@@ -887,7 +952,8 @@ impl Calc {
                                 .unwrap_or_else(|_| "—".into());
                             let copy = text.clone();
                             row()
-                                .gap_3()
+                                .flex_wrap()
+                                .gap_2()
                                 .child(
                                     self.button(
                                         name,
@@ -920,9 +986,16 @@ impl Calc {
                                             app.radix = radix;
                                         },
                                     )
-                                    .w(px(62.)),
+                                    .min_w(rems(4.2)),
                                 )
-                                .child(div().flex_1().min_w_0().text_color(p.accent).child(text))
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w(px(120.))
+                                        .overflow_hidden()
+                                        .text_color(p.accent)
+                                        .child(text),
+                                )
                                 .child(
                                     self.button(
                                         ("copy-base", radix as usize),
@@ -938,6 +1011,7 @@ impl Calc {
                                             }
                                         },
                                     )
+                                    .flex_shrink_0()
                                     .text_xs(),
                                 )
                         },
@@ -991,10 +1065,10 @@ impl Calc {
                     .gap_3()
                     .child(p.label(self.tr("Bits")))
                     .child(row().gap_2().flex_wrap().children(
-                        (0..word.bits).rev().step_by(8).map(|start| {
+                        (0..word.bits).rev().step_by(4).map(|start| {
                             row()
                                 .gap_1()
-                                .children((start.saturating_sub(7)..=start).rev().map(|bit| {
+                                .children((start.saturating_sub(3)..=start).rev().map(|bit| {
                                     let on = pattern & (1 << bit) != 0;
                                     self.button(
                                         ("toggle-bit", bit as usize),
@@ -1035,9 +1109,10 @@ impl Calc {
                     })))
                     .child(
                         row()
+                            .flex_wrap()
                             .gap_3()
                             .when(!matches!(self.op, Op::Not | Op::Neg), |r| {
-                                r.child(self.entry(&self.operand).flex_1())
+                                r.child(self.entry(&self.operand).flex_1().min_w(px(120.)))
                             })
                             .child(self.button(
                                 "apply-op",
@@ -1177,10 +1252,7 @@ impl Calc {
             },
         )
         .size_full();
-        let narrow = self
-            .graph_bounds
-            .get()
-            .is_some_and(|b| b.size.width < px(500.));
+        let narrow = self.narrow_layout;
         column()
             .gap_4()
             .child(
@@ -1221,14 +1293,15 @@ impl Calc {
             )
             .children(self.plots.iter().enumerate().map(|(i, input)| {
                 row()
+                    .flex_wrap()
                     .gap_2()
                     .child(
                         div()
-                            .w(px(42.))
+                            .min_w(rems(2.6))
                             .text_color(p.curves[i])
                             .child(format!("{}(x)", ["f", "g", "h"][i])),
                     )
-                    .child(self.entry(input).flex_1())
+                    .child(self.entry(input).flex_1().min_w(px(120.)))
                     .when_some(compiled[i].as_ref().err(), |r, error| {
                         r.child(
                             div()
@@ -1314,6 +1387,7 @@ impl Calc {
             )
             .child(
                 row()
+                    .flex_wrap()
                     .gap_3()
                     .child(self.button(
                         "roots",
@@ -1394,8 +1468,10 @@ fn paint_graph(
             window.paint_path(path, color);
         }
     };
-    let x_step = plot::tick_step(x1 - x0, 10);
-    let y_step = plot::tick_step(y1 - y0, 8);
+    let x_target = (f32::from(bounds.size.width) / 76.).round().clamp(4., 12.) as usize;
+    let y_target = (f32::from(bounds.size.height) / 48.).round().clamp(4., 10.) as usize;
+    let x_step = plot::tick_step(x1 - x0, x_target);
+    let y_step = plot::tick_step(y1 - y0, y_target);
     let xs = plot::ticks(x0, x1, x_step);
     let ys = plot::ticks(y0, y1, y_step);
     for &x in &xs {
@@ -1452,18 +1528,30 @@ fn paint_graph(
             .shape_line(text.into(), px(11.), &[run], None);
         let _ = line.paint(at, px(14.), window, cx);
     };
+    let mut last_x_end = f32::NEG_INFINITY;
     for &x in &xs {
         let at = screen(x, y0);
-        if at.x > bounds.origin.x + px(30.) && at.x < bounds.origin.x + bounds.size.width - px(24.)
+        let text = plot::tick_label(x, x_step);
+        let est_w = (text.len() as f32) * 6.5 + 8.;
+        let lx = f32::from(at.x) + 3.;
+        if at.x > bounds.origin.x + px(38.)
+            && at.x + px(est_w) < bounds.origin.x + bounds.size.width - px(6.)
+            && lx >= last_x_end
         {
-            label(plot::tick_label(x, x_step), at + point(px(3.), px(-16.)));
+            label(text, at + point(px(3.), px(-16.)));
+            last_x_end = lx + est_w;
         }
     }
-    for &y in &ys {
+    let mut last_y_bottom = f32::NEG_INFINITY;
+    for &y in ys.iter().rev() {
         let at = screen(x0, y);
-        if at.y > bounds.origin.y + px(10.) && at.y < bounds.origin.y + bounds.size.height - px(18.)
+        let ly = f32::from(at.y) - 16.;
+        if at.y > bounds.origin.y + px(14.)
+            && at.y < bounds.origin.y + bounds.size.height - px(22.)
+            && ly >= last_y_bottom
         {
             label(plot::tick_label(y, y_step), at + point(px(5.), px(-16.)));
+            last_y_bottom = ly + 16.;
         }
     }
 }

@@ -88,19 +88,6 @@ mod platform {
         Ok(())
     }
 
-    pub(in crate::ui) fn assigned() -> bool {
-        let Ok(exe) = std::env::current_exe() else {
-            return false;
-        };
-        let Ok(key) = RegKey::predef(HKEY_CURRENT_USER).open_subkey(KEY) else {
-            return false;
-        };
-        read(&key, "ShellExecute")
-            .ok()
-            .flatten()
-            .is_some_and(|value| same_path(&value, &exe.to_string_lossy()))
-    }
-
     pub(in crate::ui) fn set(enable: bool) -> Result<(), String> {
         let exe = std::env::current_exe().map_err(|error| error.to_string())?;
         let exe = Path::new(&exe)
@@ -220,7 +207,9 @@ mod platform {
                     &mut pp_size,
                 )
             };
-            if got != u32::MAX && has_hid_calculator_button(&preparsed[..got as usize]) {
+            let got = got as usize;
+            if (1..=preparsed.len()).contains(&got) && has_hid_calculator_button(&preparsed[..got])
+            {
                 hid_calc = true;
             }
         }
@@ -308,12 +297,7 @@ mod platform {
 }
 
 #[cfg(windows)]
-pub(super) use platform::{assigned, probe, set};
-
-#[cfg(not(windows))]
-pub(super) fn assigned() -> bool {
-    false
-}
+pub(super) use platform::{probe, set};
 
 #[cfg(not(windows))]
 pub(super) fn probe() -> CalcKeyProbe {

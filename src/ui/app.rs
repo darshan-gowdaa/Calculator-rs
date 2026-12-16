@@ -122,6 +122,7 @@ pub(super) struct Calc {
     pub key_flash: Option<(&'static str, usize)>,
     pub(super) key_flash_seq: usize,
     pub(super) key_flash_task: Option<Task<()>>,
+    last_save_error: Option<String>,
     notice_timer: Option<(String, std::time::Instant)>,
     pub convert: Entity<InputState>,
     pub integer: Entity<InputState>,
@@ -369,6 +370,7 @@ impl Calc {
             key_flash: None,
             key_flash_seq: 0,
             key_flash_task: None,
+            last_save_error: None,
             notice_timer: None,
             convert: Self::input(Field::Convert, "1", "Value", window, cx),
             integer: Self::input(
@@ -609,7 +611,6 @@ impl Calc {
         let keyboard = on_click.clone();
         row()
             .id(id)
-            .min_w_0()
             .focusable()
             .tab_stop(true)
             .gap_2()
@@ -653,20 +654,27 @@ impl Calc {
 
     fn navigation(&self, narrow: bool, cx: &mut Context<Self>) -> Div {
         let p = self.palette;
+        let zoom = self.notebook.zoom();
         column()
             .gap_2()
             .h_full()
+            .min_h_0()
             .flex_shrink_0()
-            .w(px(if narrow { 62. } else { 195. }))
+            .w(px(if narrow {
+                62.
+            } else {
+                (195. * zoom.min(1.2)).round()
+            }))
             .p_3()
             .bg(p.rail)
             .child(
                 row()
                     .gap_2()
-                    .h(px(42.))
+                    .min_h(px(42.))
                     .pl(px(if narrow { 1. } else { 5. }))
                     .child(
                         row()
+                            .flex_shrink_0()
                             .justify_center()
                             .size(px(40.))
                             .rounded(px(15.))
@@ -676,80 +684,99 @@ impl Calc {
                     .when(!narrow, |r| {
                         r.child(
                             div()
+                                .flex_1()
+                                .min_w_0()
+                                .overflow_hidden()
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_lg()
                                 .child("calculator-rs"),
                         )
                     }),
             )
-            .child(column().gap_2().mt_4().children(Page::ALL.map(|page| {
-                let active = self.page == page && self.panel == Panel::Workspace;
-                let title = self.tr(page.title());
-                let tooltip = title.clone();
-                self.control(
-                    page.key(),
-                    row()
-                        .gap_3()
-                        .child(icon(
-                            page.icon(),
-                            if active { p.selected_text } else { p.muted },
-                        ))
-                        .when(!narrow, |r| r.child(title)),
-                    active,
-                    cx,
-                    move |app, window, cx| app.open_page(page, window, cx),
-                )
-                .bg(if active { p.selected } else { p.rail })
-                .border_color(if p.high_contrast {
-                    p.line
-                } else if active {
-                    p.selected
-                } else {
-                    p.rail
-                })
-                .when(!narrow, |b| b.justify_start().px_3())
-                .when(narrow, |b| {
-                    b.tooltip(move |window, cx| {
-                        gpui_component::tooltip::Tooltip::new(tooltip.clone()).build(window, cx)
-                    })
-                })
-            })))
-            .child(div().flex_1())
-            .children(
-                [
-                    (Panel::Help, "help", "Help"),
-                    (Panel::Updates, "info", "About"),
-                    (Panel::Settings, "settings", "Settings"),
-                ]
-                .map(|(panel, glyph, title)| {
-                    let active = self.panel == panel;
-                    let title = self.tr(title);
-                    let tooltip = title.clone();
-                    self.control(
-                        glyph,
-                        row()
-                            .gap_3()
-                            .child(icon(glyph, if active { p.selected_text } else { p.muted }))
-                            .when(!narrow, |r| r.child(title)),
-                        active,
-                        cx,
-                        move |app, window, cx| app.open_panel(panel, window, cx),
-                    )
-                    .bg(if active { p.selected } else { p.rail })
-                    .border_color(if p.high_contrast {
-                        p.line
-                    } else if active {
-                        p.selected
-                    } else {
-                        p.rail
-                    })
-                    .when(!narrow, |b| b.justify_start().px_3())
-                    .when(narrow, |b| {
-                        b.tooltip(move |window, cx| {
-                            gpui_component::tooltip::Tooltip::new(tooltip.clone()).build(window, cx)
+            .child(
+                column()
+                    .id("nav-scroll")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .gap_2()
+                    .mt_2()
+                    .child(column().gap_2().children(Page::ALL.map(|page| {
+                        let active = self.page == page && self.panel == Panel::Workspace;
+                        let title = self.tr(page.title());
+                        let tooltip = title.clone();
+                        self.control(
+                            page.key(),
+                            row()
+                                .gap_3()
+                                .child(icon(
+                                    page.icon(),
+                                    if active { p.selected_text } else { p.muted },
+                                ))
+                                .when(!narrow, |r| r.child(div().flex_1().min_w_0().child(title))),
+                            active,
+                            cx,
+                            move |app, window, cx| app.open_page(page, window, cx),
+                        )
+                        .bg(if active { p.selected } else { p.rail })
+                        .border_color(if p.high_contrast {
+                            p.line
+                        } else if active {
+                            p.selected
+                        } else {
+                            p.rail
                         })
-                    })
-                }),
+                        .when(!narrow, |b| b.justify_start().px_3())
+                        .when(narrow, |b| {
+                            b.tooltip(move |window, cx| {
+                                gpui_component::tooltip::Tooltip::new(tooltip.clone())
+                                    .build(window, cx)
+                            })
+                        })
+                    })))
+                    .child(div().flex_1())
+                    .children(
+                        [
+                            (Panel::Help, "help", "Help"),
+                            (Panel::Updates, "info", "About"),
+                            (Panel::Settings, "settings", "Settings"),
+                        ]
+                        .map(|(panel, glyph, title)| {
+                            let active = self.panel == panel;
+                            let title = self.tr(title);
+                            let tooltip = title.clone();
+                            self.control(
+                                glyph,
+                                row()
+                                    .gap_3()
+                                    .child(icon(
+                                        glyph,
+                                        if active { p.selected_text } else { p.muted },
+                                    ))
+                                    .when(!narrow, |r| {
+                                        r.child(div().flex_1().min_w_0().child(title))
+                                    }),
+                                active,
+                                cx,
+                                move |app, window, cx| app.open_panel(panel, window, cx),
+                            )
+                            .bg(if active { p.selected } else { p.rail })
+                            .border_color(if p.high_contrast {
+                                p.line
+                            } else if active {
+                                p.selected
+                            } else {
+                                p.rail
+                            })
+                            .when(!narrow, |b| b.justify_start().px_3())
+                            .when(narrow, |b| {
+                                b.tooltip(move |window, cx| {
+                                    gpui_component::tooltip::Tooltip::new(tooltip.clone())
+                                        .build(window, cx)
+                                })
+                            })
+                        }),
+                    ),
             )
     }
 
@@ -790,6 +817,7 @@ impl Calc {
         let task = cx.background_executor().spawn(async move {
             let url = format!("https://github.com/darshan-gowdaa.png?size=256&_={cache_bust}");
             let config = ureq::Agent::config_builder()
+                .https_only(true)
                 .timeout_global(Some(Duration::from_secs(10)))
                 .max_redirects(4)
                 .build();
@@ -804,7 +832,15 @@ impl Calc {
                 &mut body,
             )
             .ok()?;
-            let rgba = image::load_from_memory(&body).ok()?.into_rgba8();
+            let mut reader = image::ImageReader::new(std::io::Cursor::new(&body))
+                .with_guessed_format()
+                .ok()?;
+            let mut limits = image::Limits::default();
+            limits.max_image_width = Some(2048);
+            limits.max_image_height = Some(2048);
+            limits.max_alloc = Some(32 * 1024 * 1024);
+            reader.limits(limits);
+            let rgba = reader.decode().ok()?.into_rgba8();
             Some(super::m3::bake_morph_avatar_frames(&rgba, 30, 144))
         });
         cx.spawn(async move |this, cx| {
@@ -916,10 +952,16 @@ impl Calc {
     }
 
     pub fn save(&mut self) {
-        if let Some(storage) = &mut self.storage
-            && let Err(error) = storage.save(&self.notebook)
-        {
-            self.notice = Some(error);
+        if let Some(storage) = &mut self.storage {
+            match storage.save(&self.notebook) {
+                Ok(()) => self.last_save_error = None,
+                Err(error) => {
+                    if self.last_save_error.as_deref() != Some(error.as_str()) {
+                        self.last_save_error = Some(error.clone());
+                        self.notice = Some(error);
+                    }
+                }
+            }
         }
     }
 
@@ -955,7 +997,7 @@ impl Calc {
         self.notice.as_ref().map(|notice| {
             div()
                 .absolute()
-                .bottom(px(16.))
+                .bottom(px(if self.show_welcome { 74. } else { 16. }))
                 .left(px(16.))
                 .right(px(16.))
                 .flex()
@@ -964,6 +1006,7 @@ impl Calc {
                     row()
                         .w_full()
                         .max_w(px(460.))
+                        .flex_wrap()
                         .gap_3()
                         .px_4()
                         .py_3()
@@ -977,12 +1020,19 @@ impl Calc {
                             p.inverse_bg
                         })
                         .shadow_md()
-                        .child(div().flex_1().min_w_0().text_sm().child(self.tr(notice)))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(140.))
+                                .text_sm()
+                                .child(self.tr(notice)),
+                        )
                         .child(
                             self.button("dismiss", self.tr("Dismiss"), false, cx, |app, _, _| {
                                 app.notice = None;
                                 app.notice_timer = None;
                             })
+                            .flex_shrink_0()
                             .text_xs()
                             .px_3()
                             .py_1()
@@ -1023,8 +1073,8 @@ impl Render for Calc {
         let width = f32::from(window.viewport_size().width);
         let height = f32::from(window.viewport_size().height);
         let compact_width = width < 520. * zoom;
-        self.narrow_layout = compact_width;
         let narrow = width < 910. * zoom;
+        let history_inline = width >= 1040. * zoom;
         let pad = if compact_width {
             14.
         } else if narrow {
@@ -1032,8 +1082,20 @@ impl Render for Calc {
         } else {
             28.
         };
-        let min_calc_height = (height - pad * 2.).max(380.);
-        let history_inline = width >= 1040. * zoom;
+        let rail_w = if narrow {
+            62.
+        } else {
+            (195. * zoom.min(1.2)).round()
+        };
+        let hist_w =
+            if history_inline && self.panel == Panel::Workspace && self.page == Page::Calculator {
+                (310. * zoom.min(1.25)).round()
+            } else {
+                0.
+            };
+        let inner_w = (width - rail_w - hist_w - pad * 2.).max(220.);
+        self.narrow_layout = compact_width || inner_w < 460. * zoom;
+        let min_calc_height = (height - pad * 2.).max(360.);
         let compact_calculator = window.viewport_size().height
             < px(if self.notebook.scientific { 950. } else { 750. } * zoom);
         let workspace = match self.panel {
@@ -1041,7 +1103,7 @@ impl Render for Calc {
                 Page::Calculator => self.calculator(
                     history_inline,
                     compact_calculator,
-                    width < 620. * zoom,
+                    inner_w < 540. * zoom,
                     min_calc_height,
                     cx,
                 ),
@@ -1112,8 +1174,9 @@ impl Render for Calc {
                     layout.child(
                         column()
                             .id("history-side")
-                            .w(px(310.))
+                            .w(px((310. * zoom.min(1.25)).round()))
                             .h_full()
+                            .min_h_0()
                             .flex_shrink_0()
                             .overflow_y_scroll()
                             .bg(p.rail)

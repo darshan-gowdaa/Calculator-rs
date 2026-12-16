@@ -54,7 +54,7 @@ impl Calc {
         let rev = self.welcome_revision;
         element
             .with_animation(
-                ("welcome-reveal", rev * 16 + index),
+                ("welcome-reveal", rev.wrapping_mul(16) + index),
                 Animation::new(total),
                 move |view, t| {
                     let local = if t <= delay_frac {
@@ -389,8 +389,8 @@ impl Calc {
                             |app, window, cx| app.choose_wallpaper(true, window, cx),
                         )
                         .text_xs()
-                        .h(px(28.))
-                        .py_0(),
+                        .min_h(px(28.))
+                        .py_1(),
                     )
                 })
                 .child(
@@ -407,8 +407,8 @@ impl Calc {
                         },
                     )
                     .text_xs()
-                    .h(px(28.))
-                    .py_0(),
+                    .min_h(px(28.))
+                    .py_1(),
                 ),
         );
 
@@ -483,25 +483,52 @@ impl Calc {
             } else {
                 self.tr("Currently using Windows default (Calculator).")
             };
-            card.child(div().text_xs().text_color(p.muted).child(mapping_summary))
-                .child(
-                    row()
-                        .gap_2()
-                        .flex_wrap()
-                        .child(
+            card.child(
+                div()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .text_xs()
+                    .text_color(p.muted)
+                    .child(mapping_summary),
+            )
+            .child(
+                row()
+                    .gap_2()
+                    .flex_wrap()
+                    .child(
+                        self.button(
+                            "welcome-assign-calc-key",
+                            if self.key_probe.assigned_to_us {
+                                self.tr("Assigned to calculator-rs")
+                            } else {
+                                self.tr("Use calculator-rs")
+                            },
+                            self.key_probe.assigned_to_us,
+                            cx,
+                            |app, _, _| match super::key_binding::set(true) {
+                                Ok(()) => {
+                                    app.key_probe = super::key_binding::probe();
+                                    app.notice = Some(app.tr("Calculator key assigned."));
+                                }
+                                Err(error) => app.notice = Some(error),
+                            },
+                        )
+                        .text_xs()
+                        .py_1(),
+                    )
+                    .when(self.key_probe.can_restore, |r| {
+                        r.child(
                             self.button(
-                                "welcome-assign-calc-key",
-                                if self.key_probe.assigned_to_us {
-                                    self.tr("Assigned to calculator-rs")
-                                } else {
-                                    self.tr("Use calculator-rs")
-                                },
-                                self.key_probe.assigned_to_us,
+                                "welcome-restore-calc-key",
+                                self.tr("Restore previous app"),
+                                false,
                                 cx,
-                                |app, _, _| match super::key_binding::set(true) {
+                                |app, _, _| match super::key_binding::set(false) {
                                     Ok(()) => {
                                         app.key_probe = super::key_binding::probe();
-                                        app.notice = Some(app.tr("Calculator key assigned."));
+                                        app.notice = Some(
+                                            app.tr("Previous calculator key assignment restored."),
+                                        );
                                     }
                                     Err(error) => app.notice = Some(error),
                                 },
@@ -509,55 +536,37 @@ impl Calc {
                             .text_xs()
                             .py_1(),
                         )
-                        .when(self.key_probe.can_restore, |r| {
-                            r.child(
-                                self.button(
-                                    "welcome-restore-calc-key",
-                                    self.tr("Restore previous app"),
-                                    false,
-                                    cx,
-                                    |app, _, _| match super::key_binding::set(false) {
-                                        Ok(()) => {
-                                            app.key_probe = super::key_binding::probe();
-                                            app.notice = Some(app.tr(
-                                                "Previous calculator key assignment restored.",
-                                            ));
-                                        }
-                                        Err(error) => app.notice = Some(error),
-                                    },
-                                )
-                                .text_xs()
-                                .py_1(),
-                            )
-                        })
-                        .child(
-                            self.button(
-                                "welcome-recheck-calc-key",
-                                self.tr("Re-check"),
-                                false,
-                                cx,
-                                |app, _, _| {
-                                    app.key_probe = super::key_binding::probe();
-                                },
-                            )
-                            .text_xs()
-                            .py_1(),
-                        ),
-                )
+                    })
+                    .child(
+                        self.button(
+                            "welcome-recheck-calc-key",
+                            self.tr("Re-check"),
+                            false,
+                            cx,
+                            |app, _, _| {
+                                app.key_probe = super::key_binding::probe();
+                            },
+                        )
+                        .text_xs()
+                        .py_1(),
+                    ),
+            )
         });
 
         let size_tip = self.tr(if narrow { "Expand" } else { "Compact" });
         let top_bar = row()
             .w_full()
+            .flex_wrap()
             .gap_2()
             .child(
                 div()
+                    .flex_1()
+                    .min_w_0()
                     .text_xs()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.muted)
                     .child("CALCULATOR-RS · MATERIAL 3 EXPRESSIVE"),
             )
-            .child(div().flex_1())
             .child(
                 self.control(
                     "welcome-window-size",
@@ -572,6 +581,7 @@ impl Calc {
                         });
                     },
                 )
+                .flex_shrink_0()
                 .px_2()
                 .py_1()
                 .tooltip(move |window, cx| {
@@ -669,6 +679,7 @@ impl Calc {
             .w_full()
             .max_w(px(if two_col { 920. } else { 540. }))
             .mx_auto()
+            .flex_wrap()
             .gap_2()
             .pt_2()
             .child(
@@ -680,8 +691,9 @@ impl Calc {
                     |app, window, cx| app.finish_welcome(window, cx),
                 )
                 .flex_1()
-                .min_w_0()
-                .h(px(44.))
+                .min_w(px(160.))
+                .min_h(px(44.))
+                .py_2()
                 .rounded(m3::RADIUS_FULL)
                 .bg(p.accent)
                 .border_color(p.accent)
@@ -697,7 +709,9 @@ impl Calc {
                     cx,
                     |app, window, cx| app.finish_welcome(window, cx),
                 )
-                .h(px(44.))
+                .flex_shrink_0()
+                .min_h(px(44.))
+                .py_2()
                 .rounded(m3::RADIUS_FULL),
             );
 
