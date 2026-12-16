@@ -63,7 +63,6 @@ pub const SLOW_SPATIAL: SampledSpring = SampledSpring {
     ],
 };
 
-#[expect(dead_code, reason = "complete M3 Expressive motion token set")]
 pub const FAST_EFFECTS: SampledSpring = SampledSpring {
     duration: Duration::from_millis(175),
     samples: [

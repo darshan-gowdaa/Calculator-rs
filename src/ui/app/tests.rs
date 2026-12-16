@@ -405,3 +405,22 @@ fn keyboard_ce_negate_and_history_recall_work(cx: &mut TestAppContext) {
         assert_eq!(app.expression.read(cx).value().as_ref(), "");
     });
 }
+
+#[gpui::test]
+fn keyboard_press_triggers_and_clears_keypress_flash(cx: &mut TestAppContext) {
+    let (window, view) = demo(cx);
+    cx.simulate_keystrokes(window.into(), "7");
+    view.read_with(cx, |app, _| {
+        assert_eq!(app.key_flash.map(|(k, _)| k), Some("7"));
+    });
+    cx.simulate_keystrokes(window.into(), "+");
+    view.read_with(cx, |app, _| {
+        assert_eq!(app.key_flash.map(|(k, _)| k), Some("+"));
+    });
+    cx.background_executor
+        .advance_clock(std::time::Duration::from_millis(300));
+    cx.run_until_parked();
+    view.read_with(cx, |app, _| {
+        assert_eq!(app.key_flash, None);
+    });
+}

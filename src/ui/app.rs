@@ -119,6 +119,9 @@ pub(super) struct Calc {
     pub author_avatar: Option<Vec<std::sync::Arc<RenderImage>>>,
     pub avatar_fetching: bool,
     pub narrow_layout: bool,
+    pub key_flash: Option<(&'static str, usize)>,
+    pub(super) key_flash_seq: usize,
+    pub(super) key_flash_task: Option<Task<()>>,
     notice_timer: Option<(String, std::time::Instant)>,
     pub convert: Entity<InputState>,
     pub integer: Entity<InputState>,
@@ -326,7 +329,7 @@ impl Calc {
             expression: Self::input(
                 Field::Expression,
                 committed.as_deref().unwrap_or_default(),
-                "1250 * 12",
+                "",
                 window,
                 cx,
             ),
@@ -363,6 +366,9 @@ impl Calc {
             author_avatar: None,
             avatar_fetching: false,
             narrow_layout: false,
+            key_flash: None,
+            key_flash_seq: 0,
+            key_flash_task: None,
             notice_timer: None,
             convert: Self::input(Field::Convert, "1", "Value", window, cx),
             integer: Self::input(

@@ -63,6 +63,24 @@ impl Calc {
             .update(cx, |input, cx| input.focus(window, cx));
     }
 
+    pub(super) fn flash_key(&mut self, action: &'static str, cx: &mut Context<Self>) {
+        self.key_flash_seq = self.key_flash_seq.wrapping_add(1);
+        let seq = self.key_flash_seq;
+        self.key_flash = Some((action, seq));
+        let duration_ms = if self.reduced_motion { 110 } else { 240 };
+        self.key_flash_task = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(duration_ms))
+                .await;
+            let _ = this.update(cx, |app, cx| {
+                if app.key_flash_seq == seq {
+                    app.key_flash = None;
+                    cx.notify();
+                }
+            });
+        }));
+    }
+
     pub fn insert(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         let old = self.expression.read(cx).value();
         let continuation = ["+", "-", "*", "/", "^", "%", "!", "^2", "×", "÷", "−"].contains(&text);
@@ -316,25 +334,76 @@ impl Calc {
                                     px(26.),
                                 )
                             };
-                            self.control_toned(
-                                (prefix, i * 5 + j),
-                                div().child(label),
-                                bg,
-                                border,
-                                fg,
-                                radius,
-                                cx,
-                                move |app, window, cx| app.calc_action(action, window, cx),
-                            )
-                            .debug_selector(|| action.to_owned())
-                            .flex_1()
-                            .min_w_0()
-                            .h_full()
-                            .min_h(px(min_row_h))
-                            .when(compact, |b| b.py_1())
-                            .px_0()
-                            .text_size(rems(if prefix == "key" { 1.35 } else { 1. }))
-                            .when(primary, |b| b.font_weight(FontWeight::BOLD))
+                            let flashed = self.key_flash.filter(|(a, _)| {
+                                *a == action || (*a == "decimal" && action == decimal)
+                            });
+                            let pressed_radius = if primary || number { px(24.) } else { px(12.) };
+                            let highlight = if primary {
+                                p.hero_text
+                            } else if p.high_contrast {
+                                fg
+                            } else {
+                                p.accent
+                            };
+                            let reduced_motion = self.reduced_motion;
+                            let button = self
+                                .control_toned(
+                                    (prefix, i * 5 + j),
+                                    div().child(label),
+                                    bg,
+                                    border,
+                                    fg,
+                                    radius,
+                                    cx,
+                                    move |app, window, cx| app.calc_action(action, window, cx),
+                                )
+                                .debug_selector(|| action.to_owned())
+                                .flex_1()
+                                .min_w_0()
+                                .h_full()
+                                .min_h(px(min_row_h))
+                                .when(compact, |b| b.py_1())
+                                .px_0()
+                                .text_size(rems(if prefix == "key" { 1.35 } else { 1. }))
+                                .when(primary, |b| b.font_weight(FontWeight::BOLD));
+                            if let Some((_, seq)) = flashed {
+                                button
+                                    .with_animation(
+                                        (
+                                            if prefix == "key" {
+                                                "key-press"
+                                            } else {
+                                                "sci-press"
+                                            },
+                                            seq.wrapping_mul(64) + i * 5 + j,
+                                        ),
+                                        Animation::new(std::time::Duration::from_millis(
+                                            if reduced_motion { 95 } else { 220 },
+                                        )),
+                                        move |el, t| {
+                                            let k = if reduced_motion {
+                                                1. - t
+                                            } else {
+                                                (1. - super::m3::FAST_EFFECTS.position(t)).max(0.)
+                                            };
+                                            let mix = |a: f32, b: f32| a + (b - a) * k;
+                                            let flash_bg =
+                                                super::m3::layer(bg, highlight, 0.36 * k);
+                                            let flash_border = Rgba {
+                                                r: mix(border.r, p.accent.r),
+                                                g: mix(border.g, p.accent.g),
+                                                b: mix(border.b, p.accent.b),
+                                                a: mix(border.a, p.accent.a),
+                                            };
+                                            el.bg(flash_bg).border_color(flash_border).rounded(px(
+                                                mix(f32::from(radius), f32::from(pressed_radius)),
+                                            ))
+                                        },
+                                    )
+                                    .into_any_element()
+                            } else {
+                                button.into_any_element()
+                            }
                         }))
                 })
                 .collect::<Vec<_>>()

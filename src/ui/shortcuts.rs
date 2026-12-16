@@ -247,6 +247,7 @@ impl Calc {
             && !self.show_welcome
             && !self.search.read(cx).focus_handle(cx).is_focused(window)
         {
+            self.flash_key("clear_entry", cx);
             self.calc_action("clear_entry", window, cx);
             cx.stop_propagation();
             cx.notify();
@@ -293,6 +294,22 @@ impl Calc {
     ) -> bool {
         let key = keystroke.key.as_str();
         let m = keystroke.modifiers;
+        let text_preview = keystroke
+            .key_char
+            .as_deref()
+            .or_else(|| (key.len() == 1).then_some(key));
+        if self.panel == Panel::Workspace
+            && self.page == Page::Calculator
+            && !self.show_welcome
+            && self.shortcut_capture.is_none()
+            && !m.control
+            && !m.platform
+            && !m.alt
+            && !self.search.read(cx).focus_handle(cx).is_focused(window)
+            && let Some(action) = calc_key_action(key, text_preview)
+        {
+            self.flash_key(action, cx);
+        }
         if key == "tab" && !m.control && !m.platform && !m.alt && self.shortcut_capture.is_none() {
             if m.shift {
                 window.focus_prev();
@@ -488,6 +505,42 @@ impl Calc {
             return true;
         }
         false
+    }
+}
+
+fn calc_key_action(key: &str, text: Option<&str>) -> Option<&'static str> {
+    match key {
+        "enter" => return Some("equals"),
+        "backspace" => return Some("backspace"),
+        "delete" | "clear" => return Some("clear_entry"),
+        "escape" => return Some("clear"),
+        "f9" => return Some("negate"),
+        _ => {}
+    }
+    match text {
+        Some("0") => Some("0"),
+        Some("1") => Some("1"),
+        Some("2") => Some("2"),
+        Some("3") => Some("3"),
+        Some("4") => Some("4"),
+        Some("5") => Some("5"),
+        Some("6") => Some("6"),
+        Some("7") => Some("7"),
+        Some("8") => Some("8"),
+        Some("9") => Some("9"),
+        Some(".") | Some(",") => Some("decimal"),
+        Some("+") => Some("+"),
+        Some("-") | Some("−") => Some("-"),
+        Some("*") | Some("×") => Some("*"),
+        Some("/") | Some("÷") => Some("/"),
+        Some("(") => Some("("),
+        Some(")") => Some(")"),
+        Some("%") => Some("%"),
+        Some("!") => Some("!"),
+        Some("^") => Some("^"),
+        Some("=") => Some("equals"),
+        Some("±") => Some("negate"),
+        _ => None,
     }
 }
 
