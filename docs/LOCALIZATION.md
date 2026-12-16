@@ -1,6 +1,6 @@
 # Localization
 
-English is the default. Select Turkish with EN/TR or `rustcalc --lang tr`; the
+English is the default. Select Turkish with EN/TR or `calculator-rs --lang tr`; the
 choice is persisted. CLI output, scripts and developer documentation are English.
 
 - `locales/en.json`: English source strings as keys and values.

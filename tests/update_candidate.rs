@@ -1,6 +1,6 @@
 //! A release can have internally consistent hashes while accidentally containing
 //! an executable from a different version. Never replace the app in that case.
-use rustcalc::updater::{self, ASSET, Asset, EXECUTABLE_MAGIC, Fetch, REPOSITORY, Release};
+use calculator_rs::updater::{self, ASSET, Asset, EXECUTABLE_MAGIC, Fetch, REPOSITORY, Release};
 use sha2::{Digest, Sha256};
 use std::{cell::Cell, collections::HashMap, process::Command};
 
@@ -68,7 +68,7 @@ fn executable_fixture(version: &str) -> Vec<u8> {
         .join(format!("candidate{}", std::env::consts::EXE_SUFFIX));
     std::fs::write(
         &source,
-        format!("fn main() {{ println!(\"rustcalc {version}\"); }}"),
+        format!("fn main() {{ println!(\"calculator-rs {version}\"); }}"),
     )
     .unwrap();
     let output = Command::new("rustc")
@@ -122,7 +122,7 @@ fn a_correctly_hashed_native_candidate_reaches_replacement() {
 #[test]
 fn the_actual_application_passes_its_own_version_probe() {
     updater::verify_candidate_version(
-        std::path::Path::new(env!("CARGO_BIN_EXE_rustcalc")),
+        std::path::Path::new(env!("CARGO_BIN_EXE_calculator-rs")),
         &semver::Version::parse(env!("CARGO_PKG_VERSION")).unwrap(),
     )
     .unwrap();
@@ -132,8 +132,8 @@ fn installed_copy() -> (tempfile::TempDir, std::path::PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let exe = dir
         .path()
-        .join(format!("rustcalc{}", std::env::consts::EXE_SUFFIX));
-    std::fs::copy(env!("CARGO_BIN_EXE_rustcalc"), &exe).unwrap();
+        .join(format!("calculator-rs{}", std::env::consts::EXE_SUFFIX));
+    std::fs::copy(env!("CARGO_BIN_EXE_calculator-rs"), &exe).unwrap();
     (dir, exe)
 }
 fn copy_over(target: &std::path::Path) -> impl FnOnce(&std::path::Path) -> Result<(), String> {
@@ -151,7 +151,7 @@ fn rollback_restores_the_kept_copy_and_can_be_undone() {
     let previous = updater::previous_path(&exe);
     assert_eq!(
         previous.file_name().unwrap().to_str().unwrap(),
-        format!("rustcalc.previous{}", std::env::consts::EXE_SUFFIX)
+        format!("calculator-rs.previous{}", std::env::consts::EXE_SUFFIX)
     );
     // Simulate the state after an update: a runnable previous copy beside a
     // different current file.

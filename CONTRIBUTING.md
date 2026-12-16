@@ -1,4 +1,4 @@
-# Contributing to RustCalc
+# Contributing to calculator-rs
 
 Keep code, documentation, issues and pull requests in English. User-facing
 messages belong in both locale catalogues. Contributions use the MIT license.

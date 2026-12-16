@@ -1,17 +1,17 @@
 [package]
-name = "rustcalc"
+name = "calculator-rs"
 version = "0.10.0"
 edition = "2024"
-rust-version = "1.93"
+rust-version = "1.98"
 description = "A thoughtful, offline desktop calculator built in Rust"
 license = "MIT"
-authors = ["Ersin Koç"]
-repository = "https://github.com/ersinkoc/rustcalc"
-homepage = "https://github.com/ersinkoc/rustcalc"
+authors = ["Darshan Gowda G S"]
+homepage = "https://www.darshan-gowdaa.tech/"
+repository = "https://github.com/darshan-gowdaa/Calculator-rs"
 readme = "README.md"
 keywords = ["calculator", "desktop", "scientific", "windows", "gpui"]
 categories = ["mathematics", "gui"]
-default-run = "rustcalc"
+default-run = "calculator-rs"
 
 [dependencies]
 gpui = { version = "=0.2.2", features = ["runtime_shaders"] }
@@ -26,6 +26,8 @@ sha2 = "0.11"
 ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
 tempfile = "3"
 rfd = "0.17.2"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "ico"] }
+gpui-kit-material-color = { version = "0.1.1", features = ["dynamic"] }
 
 [target.'cfg(unix)'.dependencies]
 # GPUI 0.2.2 brings in xattr 0.2, which still uses Linux's old ENOATTR alias.
@@ -33,9 +35,9 @@ libc = "=0.2.189"
 
 [target.'cfg(windows)'.dependencies]
 self-replace = "1.5"
-image = { version = "0.25", default-features = false, features = ["png"] }
 raw-window-handle = "0.6"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem", "Win32_Storage_Xps", "Win32_System_Console", "Win32_System_SystemInformation", "Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Devices_HumanInterfaceDevice", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem", "Win32_Storage_Xps", "Win32_System_Console", "Win32_System_SystemInformation", "Win32_UI_Accessibility", "Win32_UI_Controls_Dialogs", "Win32_UI_Input", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+winreg = "0.56.0"
 
 [target.'cfg(windows)'.build-dependencies]
 embed-resource = "3"

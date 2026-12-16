@@ -2,12 +2,12 @@ use super::{
     app::{Calc, Field},
     theme::*,
 };
-use gpui::{prelude::*, *};
-use gpui_component::input::InputState;
-use rustcalc::{
+use calculator_rs::{
     formulas::{self, Format, Formula, Kind},
     i18n, numfmt,
 };
+use gpui::{prelude::*, *};
+use gpui_component::input::InputState;
 
 /// What clicking a result puts on the clipboard. `display` is the row's whole
 /// shown text and `unit` its translated suffix.
@@ -202,8 +202,8 @@ impl Calc {
                         .iter()
                         .map(|input| input.read(cx).value().to_string())
                         .collect::<Vec<_>>(),
-                    rustcalc::engine::Context {
-                        today: Some(rustcalc::dates::today()),
+                    calculator_rs::engine::Context {
+                        today: Some(calculator_rs::dates::today()),
                         ..self.notebook.context()
                     },
                 );
@@ -286,7 +286,7 @@ impl Calc {
                                 .map(|((field, input), evaluated)| {
                                     column()
                                         .flex_1()
-                                        .min_w(px(175.))
+                                        .min_w(px(140.))
                                         .gap_1()
                                         .child(p.label(self.tr(&field.label)))
                                         .child(self.entry(input))
@@ -335,10 +335,11 @@ impl Calc {
                                             self.tr("Copy"),
                                             false,
                                             cx,
-                                            move |_, _, cx| {
+                                            move |app, _, cx| {
                                                 cx.write_to_clipboard(ClipboardItem::new_string(
                                                     copy.clone(),
                                                 ));
+                                                app.notice = Some(app.tr("Result copied"));
                                             },
                                         ))
                                 }
@@ -388,7 +389,7 @@ impl Calc {
         let field = |title, state| {
             column()
                 .flex_1()
-                .min_w_0()
+                .min_w(px(110.))
                 .gap_1()
                 .child(p.label(self.tr(title)))
                 .child(self.entry(state))
@@ -398,6 +399,7 @@ impl Calc {
             .child(
                 row()
                     .gap_2()
+                    .flex_wrap()
                     .child(self.title("Formula editor"))
                     .child(div().flex_1())
                     .child(self.button(
@@ -431,12 +433,14 @@ impl Calc {
                     .child(
                         row()
                             .gap_2()
+                            .flex_wrap()
                             .child(field("Name", &input.name))
                             .child(field("Label", &input.label)),
                     )
                     .child(
                         row()
                             .gap_2()
+                            .flex_wrap()
                             .items_end()
                             .child(field("Default", &input.value))
                             .child(self.button(
@@ -626,7 +630,10 @@ impl Calc {
         let task = cx.background_executor().spawn(async move {
             let dialog = rfd::FileDialog::new().add_filter("JSON", &["json"]);
             if export {
-                if let Some(path) = dialog.set_file_name("rustcalc-formulas.json").save_file() {
+                if let Some(path) = dialog
+                    .set_file_name("calculator-rs-formulas.json")
+                    .save_file()
+                {
                     formulas::write_file(&path, &formulas)?;
                 }
                 return Ok(None);
@@ -664,13 +671,13 @@ impl Calc {
 #[cfg(test)]
 mod tests {
     use super::copy_text;
-    use rust_decimal::Decimal;
-    use rustcalc::{
+    use calculator_rs::{
         engine::{self, Value},
         formulas::{self, Format},
         i18n::Language,
         numfmt::NumberStyle,
     };
+    use rust_decimal::Decimal;
     use std::str::FromStr;
 
     fn value(expression: &str) -> Value {
@@ -715,13 +722,22 @@ mod tests {
             "a percent result copies the number, not the sign"
         );
 
-        let turkish = shown("12.5", Format::Percent, Language::Turkish);
+        let comma = formulas::format(
+            value("12.5"),
+            Format::Percent,
+            Language::English,
+            NumberStyle {
+                mark: calculator_rs::numfmt::DecimalMark::Comma,
+                ..NumberStyle::default()
+            },
+        )
+        .unwrap();
         assert_eq!(
-            turkish, "%12,5",
-            "SETUP BROKEN: Turkish puts the sign in front"
+            comma, "12,5%",
+            "SETUP BROKEN: comma decimal mark is shown before percent"
         );
         assert_eq!(
-            copy_text(&turkish, "", Format::Percent),
+            copy_text(&comma, "", Format::Percent),
             "12,5",
             "the chosen decimal mark stays, the sign goes"
         );

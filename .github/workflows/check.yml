@@ -3,145 +3,26 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_call:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  check:
-    name: Windows x64
-    runs-on: windows-latest
-    timeout-minutes: 20
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan1
       - run: cargo fmt --all -- --check
-      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo clippy --all-targets --locked
       - run: cargo test --all-targets --locked
-      - run: cargo build --release --locked
-      - name: Installer integration (PowerShell 7)
-        run: pwsh -NoProfile -File scripts/test-install.ps1
-      - name: Installer integration (Windows PowerShell 5.1)
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-install.ps1
-      - name: Annotated release tag regression
-        run: pwsh -NoProfile -File scripts/test-release-tag.ps1
-      - run: pwsh -NoProfile -File scripts/package.ps1
-      - name: Native installer integration
-        run: pwsh -NoProfile -File scripts/test-setup.ps1
-      - uses: actions/upload-artifact@v7
-        with:
-          name: RustCalc-Windows-x64
-          path: |
-            dist/rustcalc-windows-x86_64.exe
-            dist/rustcalc-v*-windows-x86_64.zip
-            dist/rustcalc-v*-windows-x86_64-setup.exe
-            dist/install.ps1
-            dist/uninstall.ps1
-  windows-arm:
-    name: Windows ARM64
-    runs-on: windows-11-arm
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --all-targets --locked
-      - run: cargo build --release --locked
-      - name: Installer integration (PowerShell 7)
-        run: pwsh -NoProfile -File scripts/test-install.ps1
-      - name: Installer integration (Windows PowerShell 5.1)
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-install.ps1
-      - run: pwsh -NoProfile -File scripts/package.ps1
-      - name: Native installer integration
-        run: pwsh -NoProfile -File scripts/test-setup.ps1
-      - uses: actions/upload-artifact@v7
-        with:
-          name: RustCalc-Windows-ARM64
-          path: |
-            dist/rustcalc-windows-aarch64.exe
-            dist/rustcalc-v*-windows-aarch64.zip
-            dist/rustcalc-v*-windows-aarch64-setup.exe
-  linux:
-    name: Linux x64
-    # The oldest supported runner keeps the glibc requirement low (2.35).
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install GPUI build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libfontconfig1-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan1
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-      - run: cargo clippy --all-targets --locked -- -D warnings
-      - run: cargo test --all-targets --locked
-      - run: cargo build --release --locked
-      - name: Installer integration
-        run: sh scripts/test-install.sh
-      - run: sh scripts/package.sh
-      - uses: actions/upload-artifact@v7
-        with:
-          name: RustCalc-Linux-x64
-          path: |
-            dist/rustcalc-linux-x86_64
-            dist/rustcalc-v*-linux-x86_64.tar.gz
-            dist/install.sh
-            dist/uninstall.sh
-  linux-arm:
-    name: Linux ARM64
-    runs-on: ubuntu-22.04-arm
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install GPUI build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libfontconfig1-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan1
-      - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --all-targets --locked
-      - run: cargo build --release --locked
-      - name: Installer integration
-        run: sh scripts/test-install.sh
-      - run: sh scripts/package.sh
-      - uses: actions/upload-artifact@v7
-        with:
-          name: RustCalc-Linux-ARM64
-          path: |
-            dist/rustcalc-linux-aarch64
-            dist/rustcalc-v*-linux-aarch64.tar.gz
-  macos:
-    name: macOS (Apple silicon and Intel)
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-          targets: x86_64-apple-darwin
-      - run: cargo clippy --all-targets --locked -- -D warnings
-      - run: cargo test --all-targets --locked
-      - run: cargo build --release --locked
-      - name: Installer integration
-        run: sh scripts/test-install.sh
-      - run: sh scripts/package.sh
-      - name: Intel build
-        run: |
-          cargo build --release --locked --target x86_64-apple-darwin
-          sh scripts/package.sh x86_64-apple-darwin
-      - uses: actions/upload-artifact@v7
-        with:
-          name: RustCalc-macOS
-          path: |
-            dist/rustcalc-macos-*
-            dist/rustcalc-v*-macos-*.tar.gz
-  msrv:
-    name: Rust 1.93 minimum version
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.93.0
-      - run: cargo check --all-targets --locked

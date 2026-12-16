@@ -1,15 +1,15 @@
 use super::{
     app::Calc,
-    theme::{Palette, column, row},
+    theme::{column, row},
+};
+use calculator_rs::{
+    model::Notebook,
+    notes::{self, Line, Rates},
 };
 use gpui::{prelude::*, *};
 use gpui_component::{
     input::{InputEvent, InputState},
     tooltip::Tooltip,
-};
-use rustcalc::{
-    model::Notebook,
-    notes::{self, Line, Rates},
 };
 use std::{collections::BTreeMap, time::Duration};
 
@@ -19,8 +19,8 @@ pub(super) struct Editor {
     cursor: usize,
     // Pages are append-only. Retain the native edit history only for visited pages.
     inactive: BTreeMap<usize, (Entity<InputState>, ScrollHandle)>,
-    rates: Rates,
-    refresh: Option<Task<()>>,
+    pub(super) rates: Rates,
+    pub(super) refresh: Option<Task<()>>,
 }
 
 impl Editor {
@@ -116,15 +116,25 @@ fn fetch_rates() -> Option<(String, Rates)> {
 }
 
 impl Calc {
-    fn refresh_rates(&mut self, cx: &mut Context<Self>) {
-        if self.notes.refresh.is_some() {
+    pub(super) fn refresh_rates_on_launch(&mut self, cx: &mut Context<Self>) {
+        if self.isolated || self.notes.refresh.is_some() {
             return;
         }
-        self.request_rates(cx, fetch_rates);
+        self.request_rates_inner(true, cx, fetch_rates);
     }
 
+    #[cfg(test)]
     pub(super) fn request_rates(
         &mut self,
+        cx: &mut Context<Self>,
+        fetch: impl FnOnce() -> Option<(String, Rates)> + Send + 'static,
+    ) {
+        self.request_rates_inner(false, cx, fetch);
+    }
+
+    fn request_rates_inner(
+        &mut self,
+        silent: bool,
         cx: &mut Context<Self>,
         fetch: impl FnOnce() -> Option<(String, Rates)> + Send + 'static,
     ) {
@@ -139,7 +149,7 @@ impl Calc {
                     app.notes.rates = rates;
                     app.notebook.notes.cached_rates = Some(json);
                     app.save();
-                } else {
+                } else if !silent {
                     app.notice = Some(app.tr("Could not refresh rates. Previous rates kept."));
                 }
                 cx.notify();
@@ -178,7 +188,7 @@ impl Calc {
     }
 
     pub fn math_notes(&self, cx: &mut Context<Self>) -> AnyElement {
-        let p = sheet_palette(self.palette);
+        let p = self.palette;
         let pages = &self.notebook.notes;
         let count = pages.texts.len();
         let index = pages.active;
@@ -195,7 +205,7 @@ impl Calc {
                             self.button("notes-prev", "←", false, cx, move |app, w, cx| {
                                 app.note_page(if index == 0 { count - 1 } else { index - 1 }, w, cx)
                             })
-                            .rounded_none()
+                            .rounded(super::m3::RADIUS_FULL)
                             .debug_selector(|| "notes-prev".into()),
                         )
                     })
@@ -210,7 +220,7 @@ impl Calc {
                             self.button("notes-next", "→", false, cx, move |app, w, cx| {
                                 app.note_page((index + 1) % count, w, cx)
                             })
-                            .rounded_none(),
+                            .rounded(super::m3::RADIUS_FULL),
                         )
                     })
                     .child(
@@ -221,7 +231,7 @@ impl Calc {
                             cx,
                             move |app, w, cx| app.note_page(count, w, cx),
                         )
-                        .rounded_none()
+                        .rounded(super::m3::RADIUS_FULL)
                         .bg(p.text)
                         .text_color(p.panel)
                         .debug_selector(|| "notes-new".into()),
@@ -229,6 +239,23 @@ impl Calc {
             );
         let text = pages.texts.get(index).map_or("", String::as_str);
         let results = notes::evaluate(text, &self.notebook, &self.notes.rates);
+        let running_sum = {
+            let mut sum = rust_decimal::Decimal::ZERO;
+            let mut count = 0usize;
+            for line in &results {
+                if let Line::Result(raw) = line {
+                    let clean = raw.replace(['\u{A0}', '≈', ' '], "").replace(',', ".");
+                    if let Ok(num) = clean.parse::<rust_decimal::Decimal>() {
+                        sum += num;
+                        count += 1;
+                    }
+                }
+            }
+            (count >= 2).then(|| {
+                let raw = sum.normalize().to_string();
+                (self.notebook.show(&raw), self.notebook.copy_text(&raw))
+            })
+        };
         let cursor = self.notes.input.read(cx).cursor_position().line as usize;
         let line = line_height(&self.notebook);
         let mono = if cfg!(windows) {
@@ -255,14 +282,15 @@ impl Calc {
                     .child((i + 1).to_string())
             }));
         let answers = column()
-            .w(relative(0.37))
+            .w(relative(if self.narrow_layout { 0.43 } else { 0.37 }))
             .max_w(rems(24.))
-            .min_w_0()
+            .min_w(px(108.))
             .flex_shrink_0()
             .bg(p.bg)
             .border_l_1()
             .border_color(p.line)
             .font_family(mono)
+            .when(self.narrow_layout, |c| c.text_sm())
             .text_right()
             .children(results.into_iter().enumerate().map(|(i, result)| {
                 let (color, value) = match result {
@@ -292,9 +320,11 @@ impl Calc {
             .min_h(px(120.))
             .overflow_y_scroll()
             .track_scroll(&self.notes.scroll)
-            .bg(p.panel)
-            .border_1()
-            .border_color(p.line)
+            .bg(p.key)
+            .rounded(px(20.))
+            .when(p.high_contrast, |sheet| {
+                sheet.border_1().border_color(p.line)
+            })
             .child(
                 div()
                     .flex()
@@ -318,29 +348,35 @@ impl Calc {
                     )
                     .child(answers),
             );
-        let refresh = if self.notes.refresh.is_some() {
-            "Refreshing…"
-        } else {
-            "Refresh rates"
-        };
         let footer = row()
             .flex_wrap()
             .gap_2()
             .justify_between()
-            .child(
-                self.palette
-                    .label(format!("Frankfurter  ·  {}", self.notes.rates.date())),
-            )
-            .child(
-                self.button(
-                    "notes-refresh",
-                    self.tr(refresh),
-                    false,
-                    cx,
-                    |app, _, cx| app.refresh_rates(cx),
+            .child(self.palette.label(if self.notes.refresh.is_some() {
+                format!(
+                    "Frankfurter  ·  {}  ·  {}",
+                    self.notes.rates.date(),
+                    self.tr("Updating…")
                 )
-                .rounded_none(),
-            );
+            } else {
+                format!("Frankfurter  ·  {}", self.notes.rates.date())
+            }))
+            .when_some(running_sum, |r, (shown, raw)| {
+                r.child(
+                    self.button(
+                        "notes-sum",
+                        format!("{}  {shown}", self.tr("Sum")),
+                        false,
+                        cx,
+                        move |app, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(raw.clone()));
+                            app.notice = Some(app.tr("Result copied"));
+                        },
+                    )
+                    .rounded(super::m3::RADIUS_FULL)
+                    .text_xs(),
+                )
+            });
         column()
             .h_full()
             .w_full()
@@ -367,27 +403,5 @@ impl Calc {
             )
             .child(footer)
             .into_any_element()
-    }
-}
-
-// Almanac sheet colors (sRGB), leaving the native high-contrast palette intact.
-fn sheet_palette(base: Palette) -> Palette {
-    if base == Palette::new(false, true) {
-        return base;
-    }
-    let [bg, panel, text, muted, accent, line] = if base == Palette::new(true, false) {
-        [0xe3ebf1, 0xf6f9fc, 0x0c1723, 0x47515c, 0x9b0064, 0xb6bfc8]
-    } else {
-        [0x0c131b, 0x141d26, 0xe7ecf0, 0x9aa3ab, 0xf57bb9, 0x2a343e]
-    }
-    .map(rgb);
-    Palette {
-        bg,
-        panel,
-        text,
-        muted,
-        accent,
-        line,
-        ..base
     }
 }

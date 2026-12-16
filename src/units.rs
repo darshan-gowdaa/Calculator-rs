@@ -78,6 +78,11 @@ pub const CATEGORIES: &[Category] = &[
             unit!("Imperial gallon", "imp gal", "4.54609"),
             unit!("US fluid ounce", "fl oz", "0.0295735295625"),
             unit!("Cubic foot", "ft³", "28.316846592"),
+            unit!("US teaspoon", "tsp", "0.00492892159375"),
+            unit!("US tablespoon", "tbsp", "0.01478676478125"),
+            unit!("US cup", "cup", "0.2365882365"),
+            unit!("US pint", "pt", "0.473176473"),
+            unit!("US quart", "qt", "0.946352946"),
         ],
     },
     Category {
@@ -111,6 +116,8 @@ pub const CATEGORIES: &[Category] = &[
             unit!("Mebibyte", "MiB", "1048576"),
             unit!("Gibibyte", "GiB", "1073741824"),
             unit!("Bit", "bit", "0.125"),
+            unit!("Terabyte", "TB", "1000000000000"),
+            unit!("Tebibyte", "TiB", "1099511627776"),
         ],
     },
     Category {
@@ -145,6 +152,25 @@ pub const CATEGORIES: &[Category] = &[
             unit!("Metric horsepower", "PS", "735.49875"),
             // 550 foot-pounds-force per second.
             unit!("Mechanical horsepower", "hp", "745.69987158227022"),
+        ],
+    },
+    Category {
+        name: "Angle",
+        units: &[
+            unit!("Degree", "°", "1"),
+            unit!("Radian", "rad", "180/3.1415926535897932384626433833"),
+            unit!("Gradian", "grad", "0.9"),
+            unit!("Turn", "turn", "360"),
+        ],
+    },
+    Category {
+        name: "Force",
+        units: &[
+            unit!("Newton", "N", "1"),
+            unit!("Kilonewton", "kN", "1000"),
+            unit!("Kilogram-force", "kgf", "9.80665"),
+            unit!("Pound-force", "lbf", "4.4482216152605"),
+            unit!("Dyne", "dyn", "0.00001"),
         ],
     },
 ];
@@ -200,4 +226,21 @@ pub fn convert(value: Decimal, category: usize, from: usize, to: usize) -> Resul
     let numerator = checked(checked(value.checked_mul(a_n))?.checked_mul(b_d))?;
     let denominator = checked(a_d.checked_mul(b_n))?;
     checked(numerator.checked_div(denominator))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn angle_conversions_cover_degrees_radians_and_turns() {
+        let angle = CATEGORIES.iter().position(|c| c.name == "Angle").unwrap();
+        assert_eq!(
+            convert(Decimal::from(1), angle, 3, 0).unwrap(),
+            Decimal::from(360)
+        );
+        let radians = convert(Decimal::from(180), angle, 0, 1).unwrap();
+        let pi = Decimal::from_str("3.141592653589793").unwrap();
+        assert!((radians - pi).abs() < Decimal::from_str("0.00000000000001").unwrap());
+    }
 }

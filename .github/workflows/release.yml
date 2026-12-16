@@ -1,39 +1,36 @@
-name: Release
+name: Build distribution artifacts
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  checks:
-    uses: ./.github/workflows/check.yml
-  publish:
-    if: github.repository == 'ersinkoc/rustcalc'
-    needs: checks
-    runs-on: windows-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    env:
-      RELEASE_TAG: ${{ github.ref_name }}
-      GH_TOKEN: ${{ github.token }}
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest, platform: windows-x64, os: windows }
+          - { runner: windows-11-arm, platform: windows-arm64, os: windows }
+          - { runner: ubuntu-22.04, platform: linux-x64, os: linux }
+          - { runner: ubuntu-22.04-arm, platform: linux-arm64, os: linux }
+          - { runner: macos-15, platform: macos-arm64, os: macos }
+          - { runner: macos-15-intel, platform: macos-x64, os: macos }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Verify authoritative tag and main ancestry
-        run: pwsh -NoProfile -File scripts/verify-release-tag.ps1 -Tag $env:RELEASE_TAG -ExpectedCommit $env:GITHUB_SHA
-      - name: Download the exact packages tested on Windows, Linux and macOS
-        uses: actions/download-artifact@v8
-        with:
-          pattern: RustCalc-*
-          path: dist
-          merge-multiple: true
-      - name: Write one checksum manifest for every platform
-        run: pwsh -NoProfile -File scripts/assemble-release.ps1 -Directory dist
-      - name: Verify, upload or resume matching draft, then publish
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux build dependencies
+        if: matrix.os == 'linux'
         run: |
-          $params = @{ Tag = $env:RELEASE_TAG; ExpectedCommit = $env:GITHUB_SHA }
-          $notes = "docs/releases/$env:RELEASE_TAG.md"
-          if (Test-Path -LiteralPath $notes -PathType Leaf) { $params.NotesFile = $notes }
-          & ./scripts/publish-release.ps1 @params
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan1
+      - run: cargo test --all-targets --locked
+      - run: cargo build --release --locked
+      - name: Package with Rust packager
+        run: cargo run --release --manifest-path tools/packager/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: calculator-rs-${{ matrix.platform }}
+          path: dist/
+          if-no-files-found: error

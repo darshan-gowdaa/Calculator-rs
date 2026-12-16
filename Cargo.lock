@@ -793,6 +793,32 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
 
 [[package]]
+name = "calculator-rs"
+version = "0.10.0"
+dependencies = [
+ "directories",
+ "embed-resource",
+ "gpui",
+ "gpui-component",
+ "gpui-kit-material-color",
+ "image",
+ "libc",
+ "raw-window-handle",
+ "rfd",
+ "ron",
+ "rust_decimal",
+ "self-replace",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tempfile",
+ "ureq",
+ "windows-sys 0.61.2",
+ "winreg",
+]
+
+[[package]]
 name = "calloop"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2442,6 +2468,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "gpui-kit-material-color"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "94c4246166376753d28ba209629c4176839820bb8ca4c946dd9c0c2eee565cfc"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
@@ -5119,30 +5154,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cfcb3a22ef46e85b45de6ee7e79d063319ebb6594faafcf1c225ea92ab6e9b92"
 dependencies = [
  "semver",
-]
-
-[[package]]
-name = "rustcalc"
-version = "0.10.0"
-dependencies = [
- "directories",
- "embed-resource",
- "gpui",
- "gpui-component",
- "image",
- "libc",
- "raw-window-handle",
- "rfd",
- "ron",
- "rust_decimal",
- "self-replace",
- "semver",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "tempfile",
- "ureq",
- "windows-sys 0.61.2",
 ]
 
 [[package]]

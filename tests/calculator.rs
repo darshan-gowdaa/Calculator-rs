@@ -1,9 +1,9 @@
-use rust_decimal::Decimal;
-use rustcalc::{
+use calculator_rs::{
     engine::{self, Angle, Context},
     model::Notebook,
     units,
 };
+use rust_decimal::Decimal;
 use std::str::FromStr;
 
 fn result(s: &str) -> String {
@@ -395,7 +395,7 @@ fn with(vars: &[(&str, &str)], expression: &str) -> Result<String, String> {
     engine::evaluate_with(
         expression,
         Context {
-            today: Some(rustcalc::dates::from_ymd(2026, 10, 21).unwrap()),
+            today: Some(calculator_rs::dates::from_ymd(2026, 10, 21).unwrap()),
             ..Default::default()
         },
         &variables,
@@ -625,13 +625,13 @@ fn documented_examples_match_the_engine() {
             if expected.parse::<f64>().is_err() {
                 continue;
             }
-            let value = if rustcalc::model::assignment(&expression).is_some() {
+            let value = if calculator_rs::model::assignment(&expression).is_some() {
                 notebook.calculate(&expression)
             } else {
                 engine::evaluate_with(
                     &expression,
                     Context {
-                        today: rustcalc::dates::from_ymd(2026, 10, 21),
+                        today: calculator_rs::dates::from_ymd(2026, 10, 21),
                         ..Default::default()
                     },
                     &notebook.engine_variables(),
@@ -702,7 +702,7 @@ fn audited_function_edge_cases() {
 
 #[test]
 fn variables_are_assigned_used_and_saved() {
-    use rustcalc::model::{assignment, check_variable_name};
+    use calculator_rs::model::{assignment, check_variable_name};
     assert_eq!(assignment("vat = 20"), Some(("vat", " 20")));
     assert_eq!(assignment("a == 1"), None, "a comparison");
     assert_eq!(assignment("a <= 1"), None);
@@ -809,7 +809,7 @@ fn simple_fractions_are_recognised() {
 
 #[test]
 fn missing_closing_brackets_are_added_at_the_end() {
-    use rustcalc::model::complete_brackets;
+    use calculator_rs::model::complete_brackets;
     assert_eq!(complete_brackets("sqrt(16"), "sqrt(16)");
     assert_eq!(complete_brackets("(2+3)*(4 "), "(2+3)*(4)");
     assert_eq!(complete_brackets("max(1; (2"), "max(1; (2))");

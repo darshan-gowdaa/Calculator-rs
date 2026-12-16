@@ -27,10 +27,15 @@ pub enum Op {
     And,
     Or,
     Xor,
+    Nand,
+    Nor,
+    Xnor,
     Not,
     Neg,
     Shl,
     Shr,
+    Rol,
+    Ror,
 }
 
 impl Word {
@@ -147,6 +152,9 @@ impl Word {
             Op::And => a & b & self.mask(),
             Op::Or => (a | b) & self.mask(),
             Op::Xor => (a ^ b) & self.mask(),
+            Op::Nand => !(a & b) & self.mask(),
+            Op::Nor => !(a | b) & self.mask(),
+            Op::Xnor => !(a ^ b) & self.mask(),
             Op::Not => !a & self.mask(),
             Op::Neg => wrap(-sa),
             Op::Shl => {
@@ -161,6 +169,24 @@ impl Word {
                     0
                 } else {
                     (a & self.mask()) >> n
+                }
+            }
+            Op::Rol => {
+                let n = shift()? % self.bits;
+                let v = a & self.mask();
+                if n == 0 {
+                    v
+                } else {
+                    ((v << n) | (v >> (self.bits - n))) & self.mask()
+                }
+            }
+            Op::Ror => {
+                let n = shift()? % self.bits;
+                let v = a & self.mask();
+                if n == 0 {
+                    v
+                } else {
+                    ((v >> n) | (v << (self.bits - n))) & self.mask()
                 }
             }
         })
@@ -248,6 +274,11 @@ mod tests {
         assert_eq!(U8.apply(Op::And, 0xFC, 0x0F), Ok(0x0C));
         assert_eq!(U8.apply(Op::Or, 0xF0, 0x0F), Ok(0xFF));
         assert_eq!(U8.apply(Op::Xor, 0xFF, 0x0F), Ok(0xF0));
+        assert_eq!(U8.apply(Op::Nand, 0xFF, 0x0F), Ok(0xF0));
+        assert_eq!(U8.apply(Op::Nor, 0xF0, 0x0F), Ok(0x00));
+        assert_eq!(U8.apply(Op::Xnor, 0xFF, 0xFF), Ok(0xFF));
+        assert_eq!(U8.apply(Op::Rol, 0x81, 1), Ok(0x03));
+        assert_eq!(U8.apply(Op::Ror, 0x03, 1), Ok(0x81));
         assert_eq!(U8.apply(Op::Shl, 0x81, 1), Ok(0x02));
         assert_eq!(U8.apply(Op::Shr, 0x80, 7), Ok(1));
         assert_eq!(S8.apply(Op::Shr, 0x80, 7), Ok(0xFF));

@@ -1,15 +1,14 @@
-//! Small command surface for installers and unattended update checks. All CLI
-//! output stays English; GUI language is selected independently.
+//! Small command surface for installers and unattended update checks.
 use std::{io::Write, process::ExitCode};
 
-pub const HELP: &str = "RustCalc — a native desktop calculator\n\nUSAGE:\n  rustcalc [--lang en|tr] [--compact] [--light | --high-contrast]
-           [--converter | --programmer | --graph | --formulas | --notes]\n  rustcalc --version\n  rustcalc update --check\n  rustcalc update\n  rustcalc update --rollback\n\nOPTIONS:\n  --lang en|tr   Start in English or Turkish (saved for the next launch)\n  --compact      Open a 760 x 760 window\n  --light        Start with the light appearance\n  --high-contrast  Start with the high-contrast appearance\n  --help, -h     Show this help\n  --version, -V  Print the installed version\n  --converter    Open the unit converter\n  --programmer   Open the programmer workspace\n  --graph        Open the graph workspace\n  --formulas     Open the formulas workspace\n  --notes        Open Math notes\n\nUpdates are opt-in and use verified GitHub Releases from ersinkoc/rustcalc.\n";
+pub const HELP: &str = "calculator-rs — a native desktop calculator\n\nUSAGE:\n  calculator-rs [--lang en] [--compact | --expanded] [--light | --high-contrast]
+           [--converter | --programmer | --graph | --formulas | --notes | --dates | --currency]\n  calculator-rs --version\n  calculator-rs update --check\n  calculator-rs update\n  calculator-rs update --rollback\n\nOPTIONS:\n  --lang en      Start in English (kept for script compatibility)\n  --compact      Open the compact window (default)\n  --expanded     Open the larger window\n  --light        Start with the light appearance\n  --high-contrast  Start with the high-contrast appearance\n  --help, -h     Show this help\n  --version, -V  Print the installed version\n  --welcome      Open the welcome setup screen\n  --settings     Open settings\n  --converter    Open the unit converter\n  --programmer   Open the programmer workspace\n  --graph        Open the graph workspace\n  --formulas     Open the formulas workspace\n  --notes        Open Math notes\n  --dates        Open date calculation\n  --currency     Open currency converter\n\nUpdates are disabled until a release source is configured.\n";
 
 pub fn handle(args: &[String], output: &mut impl Write) -> Result<Option<ExitCode>, String> {
     let first = args.first().map(String::as_str);
     match first {
         Some("--version" | "-V") if args.len() == 1 => {
-            writeln!(output, "rustcalc {}", env!("CARGO_PKG_VERSION"))
+            writeln!(output, "calculator-rs {}", env!("CARGO_PKG_VERSION"))
                 .map_err(|e| e.to_string())?;
             return Ok(Some(ExitCode::SUCCESS));
         }
@@ -19,28 +18,24 @@ pub fn handle(args: &[String], output: &mut impl Write) -> Result<Option<ExitCod
         }
         Some("update") if args.get(1).map(String::as_str) == Some("--rollback") => {
             if args.len() != 2 {
-                return Err("Usage: rustcalc update [--check | --rollback]".into());
+                return Err("Usage: calculator-rs update [--check | --rollback]".into());
             }
             let version = crate::updater::rollback()?;
             writeln!(
                 output,
-                "Restored RustCalc {version}. Run rustcalc update --rollback again to undo."
+                "Restored calculator-rs {version}. Run calculator-rs update --rollback again to undo."
             )
             .map_err(|e| e.to_string())?;
             return Ok(Some(ExitCode::SUCCESS));
         }
         Some("update") => {
             if args.len() > 2 || (args.len() == 2 && args[1] != "--check") {
-                return Err("Usage: rustcalc update [--check | --rollback]".into());
+                return Err("Usage: calculator-rs update [--check | --rollback]".into());
             }
-            writeln!(
-                output,
-                "Checking https://github.com/ersinkoc/rustcalc/releases …"
-            )
-            .map_err(|e| e.to_string())?;
+            writeln!(output, "Checking for updates …").map_err(|e| e.to_string())?;
             match crate::updater::check()? {
                 None => {
-                    writeln!(output, "RustCalc is up to date.").map_err(|e| e.to_string())?;
+                    writeln!(output, "calculator-rs is up to date.").map_err(|e| e.to_string())?;
                 }
                 Some(plan) => {
                     writeln!(
@@ -54,7 +49,7 @@ pub fn handle(args: &[String], output: &mut impl Write) -> Result<Option<ExitCod
                         crate::updater::install(&plan)?;
                         writeln!(
                             output,
-                            "Update installed. Restart RustCalc to use the new version."
+                            "Update installed. Restart calculator-rs to use the new version."
                         )
                         .map_err(|e| e.to_string())?;
                     }
@@ -74,7 +69,7 @@ pub fn validate_gui_args(args: &[String]) -> Result<(), String> {
         match args[i].as_str() {
             "--lang" => {
                 i += 1;
-                crate::i18n::Language::parse(args.get(i).ok_or("--lang requires en or tr")?)?;
+                crate::i18n::Language::parse(args.get(i).ok_or("--lang requires en")?)?;
             }
             "--screenshot" => {
                 if !cfg!(windows) {
@@ -88,10 +83,15 @@ pub fn validate_gui_args(args: &[String]) -> Result<(), String> {
                     return Err("--screenshot requires a PNG file path".into());
                 }
             }
-            // --demo and --settings stage documentation screenshots.
-            "--compact" | "--light" | "--high-contrast" | "--demo" | "--settings"
-            | "--converter" | "--programmer" | "--graph" | "--formulas" | "--notes" => {}
-            value => return Err(format!("Unknown argument: {value}. Run rustcalc --help.")),
+            // --demo, --settings and --welcome stage documentation screenshots.
+            "--compact" | "--expanded" | "--light" | "--high-contrast" | "--demo"
+            | "--settings" | "--welcome" | "--converter" | "--programmer" | "--graph"
+            | "--formulas" | "--notes" | "--dates" | "--currency" => {}
+            value => {
+                return Err(format!(
+                    "Unknown argument: {value}. Run calculator-rs --help."
+                ));
+            }
         }
         i += 1;
     }
@@ -114,7 +114,7 @@ mod tests {
         );
         assert_eq!(
             String::from_utf8(output).unwrap(),
-            format!("rustcalc {}\n", env!("CARGO_PKG_VERSION"))
+            format!("calculator-rs {}\n", env!("CARGO_PKG_VERSION"))
         );
         let mut output = Vec::new();
         assert!(handle(&args(&["--help"]), &mut output).unwrap().is_some());
@@ -133,6 +133,7 @@ mod tests {
     fn invalid_and_incomplete_arguments_are_rejected() {
         for values in [
             &["--lang"][..],
+            &["--lang", "tr"],
             &["--lang", "de"],
             &["--unknown"],
             &["--screenshot"],
@@ -142,7 +143,7 @@ mod tests {
             assert!(handle(&args(values), &mut Vec::new()).is_err());
         }
         assert!(
-            handle(&args(&["--lang", "tr", "--compact"]), &mut Vec::new())
+            handle(&args(&["--lang", "en", "--compact"]), &mut Vec::new())
                 .unwrap()
                 .is_none()
         );

@@ -17,7 +17,7 @@ fn attach_console() {
 
 fn main() -> std::process::ExitCode {
     // Remember the program's path before an update can replace the file.
-    let executable = rustcalc::updater::running_executable();
+    let executable = calculator_rs::updater::running_executable();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|s| {
         matches!(
@@ -27,7 +27,7 @@ fn main() -> std::process::ExitCode {
     }) {
         attach_console();
     }
-    match rustcalc::cli::handle(&args, &mut std::io::stdout()) {
+    match calculator_rs::cli::handle(&args, &mut std::io::stdout()) {
         Ok(Some(code)) => return code,
         Err(error) => {
             // A mistyped option must not fail silently from a terminal.
@@ -38,7 +38,7 @@ fn main() -> std::process::ExitCode {
         Ok(None) => {}
     }
     if let Err(error) = ui::run(args) {
-        eprintln!("Could not start RustCalc: {error}");
+        eprintln!("Could not start calculator-rs: {error}");
         return std::process::ExitCode::FAILURE;
     }
     if SCREENSHOT_FAILED.load(Ordering::SeqCst) {
@@ -48,7 +48,7 @@ fn main() -> std::process::ExitCode {
         && let Ok(exe) = executable
         && let Err(error) = std::process::Command::new(exe).spawn()
     {
-        eprintln!("Could not restart RustCalc: {error}");
+        eprintln!("Could not restart calculator-rs: {error}");
         return std::process::ExitCode::FAILURE;
     }
     std::process::ExitCode::SUCCESS

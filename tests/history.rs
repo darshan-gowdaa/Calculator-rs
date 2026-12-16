@@ -1,4 +1,4 @@
-use rustcalc::{engine::Angle, history, i18n::Language, model::Notebook};
+use calculator_rs::{engine::Angle, history, i18n::Language, model::Notebook};
 
 fn sample() -> Notebook {
     let mut book = Notebook::default();
@@ -11,6 +11,15 @@ fn sample() -> Notebook {
 }
 
 #[test]
+fn imports_legacy_backups_after_rename() {
+    let entries = sample().entries;
+    let current = String::from_utf8(history::encode(&entries).unwrap()).unwrap();
+    assert!(current.contains("calculator-rs-history"));
+    let legacy = current.replace("calculator-rs-history", "rustcalc-history");
+    assert_eq!(history::decode(legacy.as_bytes()).unwrap(), entries);
+}
+
+#[test]
 fn backup_round_trips_stored_results_and_metadata_without_recalculation() {
     let book = sample();
     let bytes = history::encode(&book.entries).unwrap();
@@ -19,14 +28,14 @@ fn backup_round_trips_stored_results_and_metadata_without_recalculation() {
     let mut target = Notebook::default();
     target.calculate("100").unwrap();
     target.memory = "42".into();
-    target.language = Language::Turkish;
+    target.language = Language::English;
     target.light = true;
     assert_eq!(target.import_history(&entries).unwrap(), 3);
     assert_eq!(&target.entries[1..], entries);
     assert_eq!(target.answer, "100");
     assert_eq!(target.memory, "42");
     assert_eq!(target.angle, Angle::Degrees);
-    assert_eq!(target.language, Language::Turkish);
+    assert_eq!(target.language, Language::English);
     assert!(target.light);
     assert_eq!(target.import_history(&entries).unwrap(), 0);
     assert_eq!(target.entries.len(), 4);

@@ -43,7 +43,11 @@ impl Rates {
         Some(data)
     }
 
-    pub(super) fn convert(&self, amount: Decimal, from: &str, to: &str) -> Result<Decimal, String> {
+    pub fn codes(&self) -> impl Iterator<Item = &str> {
+        self.rates.keys().map(String::as_str)
+    }
+
+    pub fn convert(&self, amount: Decimal, from: &str, to: &str) -> Result<Decimal, String> {
         let rate = |key: &str| {
             self.rates
                 .get(key)

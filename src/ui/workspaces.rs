@@ -1,13 +1,13 @@
 use super::{app::Calc, theme::*};
-use gpui::{prelude::*, *};
-use rust_decimal::{Decimal, prelude::ToPrimitive};
-use rustcalc::{
+use calculator_rs::{
     engine::{Angle, Expression},
     model::Notebook,
     plot,
     programmer::{self, Op},
     units,
 };
+use gpui::{prelude::*, *};
+use rust_decimal::{Decimal, prelude::ToPrimitive};
 
 /// A converted amount as the converter shows it: like a calculator result, a
 /// fraction keeps only the 15 significant digits it can vouch for, while
@@ -18,7 +18,495 @@ fn conversion_text(notebook: &Notebook, value: Decimal) -> String {
     notebook.show_value(&value.normalize().to_string(), true)
 }
 
+fn currency_name(code: &str) -> &'static str {
+    match code {
+        "AUD" => "Australian Dollar",
+        "BRL" => "Brazilian Real",
+        "CAD" => "Canadian Dollar",
+        "CHF" => "Swiss Franc",
+        "CNY" => "Chinese Yuan",
+        "CZK" => "Czech Koruna",
+        "DKK" => "Danish Krone",
+        "EUR" => "Euro",
+        "GBP" => "British Pound",
+        "HKD" => "Hong Kong Dollar",
+        "HUF" => "Hungarian Forint",
+        "IDR" => "Indonesian Rupiah",
+        "ILS" => "Israeli New Shekel",
+        "INR" => "Indian Rupee",
+        "ISK" => "Icelandic Króna",
+        "JPY" => "Japanese Yen",
+        "KRW" => "South Korean Won",
+        "MXN" => "Mexican Peso",
+        "MYR" => "Malaysian Ringgit",
+        "NOK" => "Norwegian Krone",
+        "NZD" => "New Zealand Dollar",
+        "PHP" => "Philippine Peso",
+        "PLN" => "Polish Złoty",
+        "RON" => "Romanian Leu",
+        "SEK" => "Swedish Krona",
+        "SGD" => "Singapore Dollar",
+        "THB" => "Thai Baht",
+        "TRY" => "Turkish Lira",
+        "USD" => "US Dollar",
+        "ZAR" => "South African Rand",
+        _ => "",
+    }
+}
+
+fn currency_label(code: &str) -> String {
+    let name = currency_name(code);
+    if name.is_empty() {
+        code.to_owned()
+    } else {
+        format!("{code}  ·  {name}")
+    }
+}
+
 impl Calc {
+    pub fn currency_converter(&self, cx: &mut Context<Self>) -> AnyElement {
+        let p = self.palette;
+        let amount = self.convert.read(cx).value();
+        let parsed = self.notebook.evaluate(&amount).map_err(|e| e.message);
+        let converted = parsed
+            .as_ref()
+            .map_err(Clone::clone)
+            .and_then(|(_, value)| {
+                self.notes
+                    .rates
+                    .convert(value.number, &self.currency[0], &self.currency[1])
+            });
+        let codes: Vec<String> = self.notes.rates.codes().map(str::to_owned).collect();
+        let total_codes = codes.len();
+        let selector = |index: usize, cx: &mut Context<Self>| {
+            let menu = index + 3;
+            let open = self.unit_menu == Some(menu);
+            let current = &self.currency[index];
+            let chevron = if open { "▴" } else { "▾" };
+            let trigger = self
+                .control(
+                    ("currency-select", index),
+                    row()
+                        .w_full()
+                        .justify_between()
+                        .gap_2()
+                        .child(div().flex_1().min_w_0().child(currency_label(current)))
+                        .child(
+                            div()
+                                .text_color(if open { p.selected_text } else { p.muted })
+                                .child(chevron),
+                        ),
+                    open,
+                    cx,
+                    move |app, _, _| {
+                        app.unit_menu = if app.unit_menu == Some(menu) {
+                            None
+                        } else {
+                            Some(menu)
+                        };
+                    },
+                )
+                .w_full();
+            let menu_codes = codes.clone();
+            column().gap_2().child(trigger).when(open, |column| {
+                column.child(
+                    div()
+                        .id(("currency-dropdown", index))
+                        .max_h(px(230.))
+                        .overflow_y_scroll()
+                        .rounded(super::m3::RADIUS_EXTRA_LARGE)
+                        .border_1()
+                        .border_color(p.line)
+                        .bg(p.panel)
+                        .p_2()
+                        .child(super::theme::column().gap_1().children(
+                            menu_codes.into_iter().enumerate().map(|(i, code)| {
+                                let selected = self.currency[index] == code;
+                                let name = currency_name(&code);
+                                let pick = code.clone();
+                                super::m3::tile_corners(
+                                    self.control(
+                                        ("currency-code", i),
+                                        row()
+                                            .w_full()
+                                            .justify_between()
+                                            .gap_2()
+                                            .child(row().gap_2().child(div().child(code)).when(
+                                                !name.is_empty(),
+                                                |r| {
+                                                    r.child(
+                                                        div()
+                                                            .text_sm()
+                                                            .text_color(if selected {
+                                                                p.selected_text
+                                                            } else {
+                                                                p.muted
+                                                            })
+                                                            .child(name),
+                                                    )
+                                                },
+                                            ))
+                                            .when(selected, |r| {
+                                                r.child(super::theme::icon(
+                                                    "check",
+                                                    p.selected_text,
+                                                ))
+                                            }),
+                                        selected,
+                                        cx,
+                                        move |app, _, _| {
+                                            app.currency[index] = pick.clone();
+                                            app.unit_menu = None;
+                                        },
+                                    )
+                                    .w_full()
+                                    .px_3()
+                                    .py_2(),
+                                    super::m3::list_corners(i, total_codes),
+                                    selected,
+                                )
+                            }),
+                        )),
+                )
+            })
+        };
+        let swap_divider = row()
+            .w_full()
+            .gap_3()
+            .child(div().flex_1().h(px(1.)).bg(p.line))
+            .child(
+                self.control(
+                    "swap-currencies",
+                    row()
+                        .gap_2()
+                        .child(super::theme::icon("swap", p.selected_text))
+                        .child(self.tr("Swap")),
+                    true,
+                    cx,
+                    |app, _, _| app.currency.swap(0, 1),
+                )
+                .rounded(super::m3::RADIUS_FULL)
+                .px_4(),
+            )
+            .child(div().flex_1().h(px(1.)).bg(p.line));
+        column()
+            .gap_4()
+            .child(self.title("Currency"))
+            .child(
+                p.card()
+                    .p_5()
+                    .gap_3()
+                    .child(p.label(self.tr("From")))
+                    .child(self.entry(&self.convert))
+                    .child(selector(0, cx))
+                    .child(swap_divider)
+                    .child(p.label(self.tr("To")))
+                    .child(selector(1, cx))
+                    .child(match converted {
+                        Ok(value) => {
+                            let rendered = format!(
+                                "{} {}",
+                                conversion_text(&self.notebook, value),
+                                self.currency[1]
+                            );
+                            let len = rendered.chars().count();
+                            let font = if self.narrow_layout && len > 12 {
+                                1.45
+                            } else if len > 18 {
+                                1.65
+                            } else if len > 11 {
+                                1.95
+                            } else {
+                                2.3
+                            };
+                            row()
+                                .gap_3()
+                                .flex_wrap()
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w(px(160.))
+                                        .text_size(rems(font))
+                                        .text_color(p.accent)
+                                        .child(rendered),
+                                )
+                                .child(self.copy_decimal("copy-currency", value, cx))
+                                .into_any_element()
+                        }
+                        Err(error) => div()
+                            .text_color(p.danger)
+                            .child(self.tr(error))
+                            .into_any_element(),
+                    })
+                    .child(p.label(if self.notes.refresh.is_some() {
+                        format!(
+                            "Frankfurter · {} · {}",
+                            self.notes.rates.date(),
+                            self.tr("Updating…")
+                        )
+                    } else {
+                        format!("Frankfurter · {}", self.notes.rates.date())
+                    })),
+            )
+            .when_some(parsed.ok(), |c, (_, value)| {
+                c.child(
+                    p.card()
+                        .p_4()
+                        .gap_2()
+                        .child(p.label(self.tr("All currencies")))
+                        .child(
+                            column()
+                                .gap_1()
+                                .children(codes.iter().enumerate().filter_map(|(i, code)| {
+                                    let rate = self
+                                        .notes
+                                        .rates
+                                        .convert(value.number, &self.currency[0], code)
+                                        .ok()?;
+                                    let selected = &self.currency[1] == code;
+                                    let pick = code.clone();
+                                    let amount_text = format!(
+                                        "{} {}",
+                                        conversion_text(&self.notebook, rate),
+                                        code
+                                    );
+                                    Some(super::m3::tile_corners(
+                                        self.control(
+                                            ("currency-row", i),
+                                            row()
+                                                .w_full()
+                                                .justify_between()
+                                                .gap_2()
+                                                .child(
+                                                    div()
+                                                        .flex_1()
+                                                        .min_w_0()
+                                                        .child(currency_label(code)),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .flex_shrink_0()
+                                                        .text_color(if selected {
+                                                            p.selected_text
+                                                        } else {
+                                                            p.accent
+                                                        })
+                                                        .child(amount_text),
+                                                ),
+                                            selected,
+                                            cx,
+                                            move |app, _, _| {
+                                                app.currency[1] = pick.clone();
+                                                app.unit_menu = None;
+                                            },
+                                        )
+                                        .w_full()
+                                        .px_3()
+                                        .py_2(),
+                                        super::m3::list_corners(i, total_codes),
+                                        selected,
+                                    ))
+                                })),
+                        ),
+                )
+            })
+            .into_any_element()
+    }
+
+    pub fn date_calculation(&self, cx: &mut Context<Self>) -> AnyElement {
+        use calculator_rs::dates;
+        let p = self.palette;
+        let values = self
+            .date_inputs
+            .each_ref()
+            .map(|input| input.read(cx).value().to_string());
+        let start = dates::parse(&values[0]);
+        let end = dates::parse(&values[1]);
+        let difference = start
+            .zip(end)
+            .map(|(a, b)| {
+                let (first, last) = if a <= b { (a, b) } else { (b, a) };
+                let months = dates::whole_months(first, last);
+                let remainder = last - dates::add_months(first, months).unwrap_or(first);
+                format!(
+                    "{} {} · {} {} · {} {}",
+                    months / 12,
+                    self.tr("Years"),
+                    months % 12,
+                    self.tr("Months"),
+                    remainder,
+                    self.tr("Days")
+                )
+            })
+            .unwrap_or_else(|| self.tr("Enter a valid date"));
+        let shifted = (|| {
+            let start = start?;
+            let years = values[2].trim().parse::<i64>().ok()?;
+            let months = values[3].trim().parse::<i64>().ok()?;
+            let days = values[4].trim().parse::<i64>().ok()?;
+            let total_months = years.checked_mul(12)?.checked_add(months)?;
+            let date = dates::add_months(start, total_months)?.checked_add(days)?;
+            dates::in_range(date).then(|| {
+                format!(
+                    "{} · {}",
+                    dates::format(date, false),
+                    self.tr(dates::weekday_name(date))
+                )
+            })
+        })()
+        .unwrap_or_else(|| self.tr("Enter a valid date and offsets"));
+        let diff_copy = start.zip(end).map(|_| difference.clone());
+        let shift_copy = start.and_then(|s| {
+            let years = values[2].trim().parse::<i64>().ok()?;
+            let months = values[3].trim().parse::<i64>().ok()?;
+            let days = values[4].trim().parse::<i64>().ok()?;
+            let total_months = years.checked_mul(12)?.checked_add(months)?;
+            let date = dates::add_months(s, total_months)?.checked_add(days)?;
+            dates::in_range(date).then(|| dates::format(date, false))
+        });
+        column()
+            .gap_4()
+            .child(self.title("Date calculation"))
+            .child(
+                p.card()
+                    .p_5()
+                    .gap_3()
+                    .child(
+                        row()
+                            .justify_between()
+                            .gap_2()
+                            .child(p.label(self.tr("From date")))
+                            .child(
+                                self.button(
+                                    "date-today-0",
+                                    self.tr("Today"),
+                                    false,
+                                    cx,
+                                    |app, w, cx| {
+                                        Self::set(
+                                            &app.date_inputs[0],
+                                            dates::format(dates::today(), false),
+                                            w,
+                                            cx,
+                                        );
+                                    },
+                                )
+                                .py_1(),
+                            ),
+                    )
+                    .child(self.entry(&self.date_inputs[0]))
+                    .when_some(start, |c, d| {
+                        c.child(p.label(self.tr(dates::weekday_name(d))))
+                    })
+                    .child(
+                        row()
+                            .justify_between()
+                            .gap_2()
+                            .child(p.label(self.tr("To date")))
+                            .child(
+                                self.button(
+                                    "date-today-1",
+                                    self.tr("Today"),
+                                    false,
+                                    cx,
+                                    |app, w, cx| {
+                                        Self::set(
+                                            &app.date_inputs[1],
+                                            dates::format(dates::today(), false),
+                                            w,
+                                            cx,
+                                        );
+                                    },
+                                )
+                                .py_1(),
+                            ),
+                    )
+                    .child(self.entry(&self.date_inputs[1]))
+                    .when_some(end, |c, d| {
+                        c.child(p.label(self.tr(dates::weekday_name(d))))
+                    })
+                    .child(p.label(self.tr("Difference")))
+                    .child(
+                        row()
+                            .gap_2()
+                            .flex_wrap()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w(px(140.))
+                                    .text_xl()
+                                    .text_color(p.accent)
+                                    .child(difference),
+                            )
+                            .when_some(diff_copy, |r, text| {
+                                r.child(self.button(
+                                    "copy-date-diff",
+                                    self.tr("Copy"),
+                                    false,
+                                    cx,
+                                    move |app, _, cx| {
+                                        cx.write_to_clipboard(ClipboardItem::new_string(
+                                            text.clone(),
+                                        ));
+                                        app.notice = Some(app.tr("Result copied"));
+                                    },
+                                ))
+                            }),
+                    )
+                    .when_some(start.zip(end), |c, (a, b)| {
+                        c.child(p.label(format!("{} {}", (b - a).abs(), self.tr("Days"))))
+                    }),
+            )
+            .child(
+                p.card()
+                    .p_5()
+                    .gap_3()
+                    .child(p.label(self.tr("Add or subtract from the first date")))
+                    .child(
+                        row().gap_2().flex_wrap().children(
+                            ["Years", "Months", "Days"].into_iter().enumerate().map(
+                                |(i, label)| {
+                                    column()
+                                        .flex_1()
+                                        .min_w(px(86.))
+                                        .gap_1()
+                                        .child(p.label(self.tr(label)))
+                                        .child(self.entry(&self.date_inputs[i + 2]))
+                                },
+                            ),
+                        ),
+                    )
+                    .child(
+                        row()
+                            .gap_2()
+                            .flex_wrap()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w(px(140.))
+                                    .text_xl()
+                                    .text_color(p.accent)
+                                    .child(shifted),
+                            )
+                            .when_some(shift_copy, |r, text| {
+                                r.child(self.button(
+                                    "copy-date-shift",
+                                    self.tr("Copy"),
+                                    false,
+                                    cx,
+                                    move |app, _, cx| {
+                                        cx.write_to_clipboard(ClipboardItem::new_string(
+                                            text.clone(),
+                                        ));
+                                        app.notice = Some(app.tr("Result copied"));
+                                    },
+                                ))
+                            }),
+                    ),
+            )
+            .into_any_element()
+    }
+
     pub fn converter(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette;
         let [category, from, to] = self.converter;
@@ -64,11 +552,28 @@ impl Calc {
                         c.child(self.unit_choices(1, units, cx))
                     })
                     .child(
-                        self.button("swap", self.tr("Swap units"), false, cx, |app, _, _| {
-                            app.converter.swap(1, 2);
-                            app.notebook.converter = Some(app.converter);
-                        })
-                        .self_start(),
+                        row()
+                            .w_full()
+                            .gap_3()
+                            .child(div().flex_1().h(px(1.)).bg(p.line))
+                            .child(
+                                self.control(
+                                    "swap",
+                                    row()
+                                        .gap_2()
+                                        .child(super::theme::icon("swap", p.selected_text))
+                                        .child(self.tr("Swap")),
+                                    true,
+                                    cx,
+                                    |app, _, _| {
+                                        app.converter.swap(1, 2);
+                                        app.notebook.converter = Some(app.converter);
+                                    },
+                                )
+                                .rounded(super::m3::RADIUS_FULL)
+                                .px_4(),
+                            )
+                            .child(div().flex_1().h(px(1.)).bg(p.line)),
                     )
                     .child(p.label(self.tr("To")))
                     .child(self.unit_button(2, units[to], cx))
@@ -76,63 +581,121 @@ impl Calc {
                         c.child(self.unit_choices(2, units, cx))
                     })
                     .child(match converted {
-                        Ok(value) => row()
-                            .gap_3()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .text_color(p.accent)
-                                    .text_size(rems(2.4))
-                                    .child(format!(
-                                        "{} {}",
-                                        conversion_text(&self.notebook, value),
-                                        units[to].symbol
-                                    )),
-                            )
-                            .child(self.copy_decimal("copy-conversion", value, cx)),
+                        Ok(value) => {
+                            let rendered = format!(
+                                "{} {}",
+                                conversion_text(&self.notebook, value),
+                                units[to].symbol
+                            );
+                            let len = rendered.chars().count();
+                            let font = if self.narrow_layout && len > 12 {
+                                1.45
+                            } else if len > 18 {
+                                1.65
+                            } else if len > 11 {
+                                1.95
+                            } else {
+                                2.3
+                            };
+                            row()
+                                .gap_3()
+                                .flex_wrap()
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w(px(160.))
+                                        .text_color(p.accent)
+                                        .text_size(rems(font))
+                                        .child(rendered),
+                                )
+                                .child(self.copy_decimal("copy-conversion", value, cx))
+                        }
                         Err(error) => row().text_color(p.danger).child(self.tr(error)),
                     }),
             )
             .when_some(result.ok(), |c, value| {
+                let len = units.len();
                 c.child(
                     p.card()
                         .p_4()
                         .gap_2()
                         .child(p.label(self.tr("Every unit")))
-                        .children(units.iter().enumerate().filter_map(|(i, unit)| {
-                            let converted = units::convert(value, category, from, i).ok()?;
-                            let text = format!(
-                                "{}  ·  {} {}",
-                                self.tr(unit.name),
-                                conversion_text(&self.notebook, converted),
-                                unit.symbol
-                            );
-                            Some(
-                                self.button(
-                                    ("conversion-row", i),
-                                    text,
-                                    i == to,
-                                    cx,
-                                    move |app, _, _| {
-                                        app.converter[2] = i;
-                                        app.notebook.converter = Some(app.converter);
-                                        app.unit_menu = None;
-                                    },
-                                )
-                                .justify_start(),
-                            )
-                        })),
+                        .child(
+                            column()
+                                .gap_1()
+                                .children(units.iter().enumerate().filter_map(|(i, unit)| {
+                                    let converted =
+                                        units::convert(value, category, from, i).ok()?;
+                                    let selected = i == to;
+                                    let val_text = format!(
+                                        "{} {}",
+                                        conversion_text(&self.notebook, converted),
+                                        unit.symbol
+                                    );
+                                    Some(super::m3::tile_corners(
+                                        self.control(
+                                            ("conversion-row", i),
+                                            row()
+                                                .w_full()
+                                                .justify_between()
+                                                .gap_2()
+                                                .child(
+                                                    div()
+                                                        .flex_1()
+                                                        .min_w_0()
+                                                        .child(self.tr(unit.name)),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .flex_shrink_0()
+                                                        .text_color(if selected {
+                                                            p.selected_text
+                                                        } else {
+                                                            p.accent
+                                                        })
+                                                        .child(val_text),
+                                                ),
+                                            selected,
+                                            cx,
+                                            move |app, _, _| {
+                                                app.converter[2] = i;
+                                                app.notebook.converter = Some(app.converter);
+                                                app.unit_menu = None;
+                                            },
+                                        )
+                                        .w_full()
+                                        .px_3()
+                                        .py_2(),
+                                        super::m3::list_corners(i, len),
+                                        selected,
+                                    ))
+                                })),
+                        ),
                 )
             })
             .into_any_element()
     }
 
     fn unit_button(&self, side: usize, unit: units::Unit, cx: &mut Context<Self>) -> Stateful<Div> {
-        self.button(
+        let p = self.palette;
+        let open = self.unit_menu == Some(side);
+        self.control(
             ("unit", side),
-            format!("{}  ·  {}  ▾", self.tr(unit.name), unit.symbol),
-            self.unit_menu == Some(side),
+            row()
+                .w_full()
+                .justify_between()
+                .gap_2()
+                .child(div().flex_1().min_w_0().child(format!(
+                    "{}  ·  {}",
+                    self.tr(unit.name),
+                    unit.symbol
+                )))
+                .child(
+                    div()
+                        .text_color(if open { p.selected_text } else { p.muted })
+                        .child(if open { "▴" } else { "▾" }),
+                ),
+            open,
             cx,
             move |app, _, _| {
                 app.unit_menu = if app.unit_menu == Some(side) {
@@ -142,26 +705,70 @@ impl Calc {
                 };
             },
         )
-        .justify_start()
+        .w_full()
     }
 
-    fn unit_choices(&self, side: usize, units: &[units::Unit], cx: &mut Context<Self>) -> Div {
-        row()
-            .gap_2()
-            .flex_wrap()
-            .children(units.iter().enumerate().map(|(i, unit)| {
-                self.button(
-                    ("choose-unit", i),
-                    format!("{} ({})", self.tr(unit.name), unit.symbol),
-                    self.converter[side] == i,
-                    cx,
-                    move |app, _, _| {
-                        app.converter[side] = i;
-                        app.notebook.converter = Some(app.converter);
-                        app.unit_menu = None;
-                    },
-                )
-            }))
+    fn unit_choices(
+        &self,
+        side: usize,
+        units: &[units::Unit],
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let p = self.palette;
+        let len = units.len();
+        div()
+            .id(("unit-dropdown", side))
+            .max_h(px(230.))
+            .overflow_y_scroll()
+            .rounded(super::m3::RADIUS_EXTRA_LARGE)
+            .border_1()
+            .border_color(p.line)
+            .bg(p.panel)
+            .p_2()
+            .child(
+                column()
+                    .gap_1()
+                    .children(units.iter().enumerate().map(|(i, unit)| {
+                        let selected = self.converter[side] == i;
+                        super::m3::tile_corners(
+                            self.control(
+                                ("choose-unit", i),
+                                row()
+                                    .w_full()
+                                    .justify_between()
+                                    .gap_2()
+                                    .child(
+                                        row().gap_2().child(div().child(self.tr(unit.name))).child(
+                                            div()
+                                                .text_sm()
+                                                .text_color(if selected {
+                                                    p.selected_text
+                                                } else {
+                                                    p.muted
+                                                })
+                                                .child(unit.symbol),
+                                        ),
+                                    )
+                                    .when(selected, |r| {
+                                        r.child(super::theme::icon("check", p.selected_text))
+                                    }),
+                                selected,
+                                cx,
+                                move |app, _, _| {
+                                    app.converter[side] = i;
+                                    app.notebook.converter = Some(app.converter);
+                                    app.unit_menu = None;
+                                },
+                            )
+                            .w_full()
+                            .px_3()
+                            .py_2(),
+                            super::m3::list_corners(i, len),
+                            selected,
+                        )
+                    })),
+            )
+            .into_any_element()
     }
 
     pub fn copy_decimal(
@@ -171,8 +778,9 @@ impl Calc {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let text = self.notebook.copy_text(&value.normalize().to_string());
-        self.button(id, self.tr("Copy"), false, cx, move |_, _, cx| {
+        self.button(id, self.tr("Copy"), false, cx, move |app, _, cx| {
             cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+            app.notice = Some(app.tr("Result copied"));
         })
     }
 
@@ -181,13 +789,23 @@ impl Calc {
         let word = self.word;
         let value = word.parse(&self.integer.read(cx).value(), self.radix);
         let pattern = value.as_ref().copied().unwrap_or_default();
+        let ascii_preview = value.as_ref().ok().and_then(|&bits| {
+            let byte = (bits & 0xFF) as u8;
+            byte.is_ascii_graphic()
+                .then(|| format!("ASCII  '{}'  ·  0x{byte:02X}", byte as char))
+        });
         let ops = [
             (Op::And, "AND"),
             (Op::Or, "OR"),
             (Op::Xor, "XOR"),
+            (Op::Nand, "NAND"),
+            (Op::Nor, "NOR"),
+            (Op::Xnor, "XNOR"),
             (Op::Not, "NOT"),
             (Op::Shl, "<<"),
             (Op::Shr, ">>"),
+            (Op::Rol, "RoL"),
+            (Op::Ror, "RoR"),
             (Op::Add, "+"),
             (Op::Sub, "−"),
             (Op::Mul, "×"),
@@ -202,28 +820,49 @@ impl Calc {
                 row()
                     .gap_2()
                     .flex_wrap()
-                    .children(programmer::SIZES.map(|bits| {
-                        self.button(
-                            ("bits", bits as usize),
-                            format!("{bits} bit"),
-                            word.bits == bits,
-                            cx,
-                            move |app, window, cx| app.set_word(bits, app.word.signed, window, cx),
-                        )
-                    }))
+                    .child(
+                        row()
+                            .gap_1()
+                            .children(programmer::SIZES.iter().enumerate().map(|(i, &bits)| {
+                                let selected = word.bits == bits;
+                                super::m3::tile_corners(
+                                    self.button(
+                                        ("bits", bits as usize),
+                                        format!("{bits} bit"),
+                                        selected,
+                                        cx,
+                                        move |app, window, cx| {
+                                            app.set_word(bits, app.word.signed, window, cx)
+                                        },
+                                    ),
+                                    super::m3::row_corners(i, programmer::SIZES.len()),
+                                    selected,
+                                )
+                            })),
+                    )
                     .child(div().flex_1())
-                    .children(
-                        [("Unsigned", false), ("Signed", true)].map(|(label, signed)| {
-                            self.button(
-                                label,
-                                self.tr(label),
-                                word.signed == signed,
-                                cx,
-                                move |app, window, cx| {
-                                    app.set_word(app.word.bits, signed, window, cx);
-                                },
-                            )
-                        }),
+                    .child(
+                        row().gap_1().children(
+                            [("Unsigned", false), ("Signed", true)]
+                                .into_iter()
+                                .enumerate()
+                                .map(|(i, (label, signed))| {
+                                    let selected = word.signed == signed;
+                                    super::m3::tile_corners(
+                                        self.button(
+                                            label,
+                                            self.tr(label),
+                                            selected,
+                                            cx,
+                                            move |app, window, cx| {
+                                                app.set_word(app.word.bits, signed, window, cx);
+                                            },
+                                        ),
+                                        super::m3::row_corners(i, 2),
+                                        selected,
+                                    )
+                                }),
+                        ),
                     ),
             )
             .child(
@@ -290,18 +929,61 @@ impl Calc {
                                         self.tr("Copy"),
                                         false,
                                         cx,
-                                        move |_, _, cx| {
+                                        move |app, _, cx| {
                                             if copy != "—" {
                                                 cx.write_to_clipboard(ClipboardItem::new_string(
                                                     copy.clone(),
                                                 ));
+                                                app.notice = Some(app.tr("Result copied"));
                                             }
                                         },
                                     )
                                     .text_xs(),
                                 )
                         },
-                    )),
+                    ))
+                    .when_some(ascii_preview, |c, ascii| c.child(p.label(ascii).text_xs())),
+            )
+            .child(
+                p.card()
+                    .p_4()
+                    .gap_2()
+                    .child(p.label(self.tr("Keypad")))
+                    .child(
+                        row().gap_1().flex_wrap().children(
+                            [
+                                '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C',
+                                'D', 'E', 'F',
+                            ]
+                            .into_iter()
+                            .map(|ch| {
+                                let enabled = ch.is_digit(self.radix);
+                                self.button(
+                                    ("prog-digit", ch as usize),
+                                    ch.to_string(),
+                                    false,
+                                    cx,
+                                    move |app, window, cx| {
+                                        if !ch.is_digit(app.radix) {
+                                            return;
+                                        }
+                                        let current = app.integer.read(cx).value().to_string();
+                                        let next = if current == "0" {
+                                            ch.to_string()
+                                        } else {
+                                            format!("{current}{ch}")
+                                        };
+                                        Self::set(&app.integer, next, window, cx);
+                                    },
+                                )
+                                .px_2()
+                                .py_1()
+                                .min_w(px(30.))
+                                .text_xs()
+                                .when(!enabled, |b| b.opacity(0.35))
+                            }),
+                        ),
+                    ),
             )
             .child(
                 p.card()
@@ -310,31 +992,34 @@ impl Calc {
                     .child(p.label(self.tr("Bits")))
                     .child(row().gap_2().flex_wrap().children(
                         (0..word.bits).rev().step_by(8).map(|start| {
-                            row().gap_1().children((start - 7..=start).rev().map(|bit| {
-                                let on = pattern & (1 << bit) != 0;
-                                self.button(
-                                    ("toggle-bit", bit as usize),
-                                    if on { "1" } else { "0" },
-                                    on,
-                                    cx,
-                                    move |app, window, cx| {
-                                        if let Ok(bits) =
-                                            app.word.parse(&app.integer.read(cx).value(), app.radix)
-                                        {
-                                            Self::set(
-                                                &app.integer,
-                                                app.word.format(bits ^ (1 << bit), app.radix),
-                                                window,
-                                                cx,
-                                            );
-                                        }
-                                    },
-                                )
-                                .px_1()
-                                .py_1()
-                                .min_w(px(23.))
-                                .text_xs()
-                            }))
+                            row()
+                                .gap_1()
+                                .children((start.saturating_sub(7)..=start).rev().map(|bit| {
+                                    let on = pattern & (1 << bit) != 0;
+                                    self.button(
+                                        ("toggle-bit", bit as usize),
+                                        if on { "1" } else { "0" },
+                                        on,
+                                        cx,
+                                        move |app, window, cx| {
+                                            if let Ok(bits) = app
+                                                .word
+                                                .parse(&app.integer.read(cx).value(), app.radix)
+                                            {
+                                                Self::set(
+                                                    &app.integer,
+                                                    app.word.format(bits ^ (1 << bit), app.radix),
+                                                    window,
+                                                    cx,
+                                                );
+                                            }
+                                        },
+                                    )
+                                    .px_1()
+                                    .py_1()
+                                    .min_w(px(23.))
+                                    .text_xs()
+                                }))
                         }),
                     )),
             )
@@ -429,7 +1114,7 @@ impl Calc {
         context.angle = Angle::Radians;
         let variables = self.notebook.engine_variables();
         let sample = |expr: &Expression, x: f64| {
-            let context = rustcalc::engine::Context {
+            let context = calculator_rs::engine::Context {
                 x: Some(Decimal::try_from(x).ok()?),
                 ..context
             };
@@ -464,6 +1149,24 @@ impl Calc {
             }
         }
         let points = crossings.clone();
+        let hover_trace = self.graph_hover.map(|(hx, _)| {
+            let values: Vec<String> = compiled
+                .iter()
+                .enumerate()
+                .filter_map(|(i, expr)| {
+                    let Ok(Some(expr)) = expr else {
+                        return None;
+                    };
+                    let y = sample(expr, hx)?;
+                    Some(format!("{}(x) = {}", ["f", "g", "h"][i], plot::readout(y)))
+                })
+                .collect();
+            if values.is_empty() {
+                format!("x = {}", plot::readout(hx))
+            } else {
+                format!("x = {} · {}", plot::readout(hx), values.join(" · "))
+            }
+        });
         let graph_bounds = self.graph_bounds.clone();
         let chart = canvas(
             move |bounds, _, _| {
@@ -474,21 +1177,46 @@ impl Calc {
             },
         )
         .size_full();
+        let narrow = self
+            .graph_bounds
+            .get()
+            .is_some_and(|b| b.size.width < px(500.));
         column()
             .gap_4()
             .child(
                 row()
                     .gap_2()
+                    .flex_wrap()
                     .child(self.title("Plot a graph"))
                     .child(div().flex_1())
-                    .child(self.button("zoom-out", "−", false, cx, |app, _, _| {
-                        app.zoom_graph(1.25)
-                    }))
-                    .child(self.button("zoom-in", "+", false, cx, |app, _, _| app.zoom_graph(0.8)))
                     .child(
-                        self.button("reset-graph", self.tr("Reset"), false, cx, |app, _, _| {
-                            app.view = plot::Viewport::default()
-                        }),
+                        row()
+                            .gap_1()
+                            .child(super::m3::tile_corners(
+                                self.button("zoom-out", "−", false, cx, |app, _, _| {
+                                    app.zoom_graph(1.25)
+                                }),
+                                super::m3::row_corners(0, 3),
+                                false,
+                            ))
+                            .child(super::m3::tile_corners(
+                                self.button("zoom-in", "+", false, cx, |app, _, _| {
+                                    app.zoom_graph(0.8)
+                                }),
+                                super::m3::row_corners(1, 3),
+                                false,
+                            ))
+                            .child(super::m3::tile_corners(
+                                self.button(
+                                    "reset-graph",
+                                    self.tr("Reset"),
+                                    false,
+                                    cx,
+                                    |app, _, _| app.view = plot::Viewport::default(),
+                                ),
+                                super::m3::row_corners(2, 3),
+                                false,
+                            )),
                     ),
             )
             .children(self.plots.iter().enumerate().map(|(i, input)| {
@@ -512,7 +1240,7 @@ impl Calc {
             }))
             .child(
                 p.card()
-                    .h(px(370.))
+                    .h(px(if narrow { 250. } else { 370. }))
                     .overflow_hidden()
                     .id("plot")
                     .on_mouse_down(
@@ -534,6 +1262,19 @@ impl Calc {
                         cx.listener(|app, _, _, _| app.graph_drag = None),
                     )
                     .on_mouse_move(cx.listener(|app, event: &MouseMoveEvent, _, cx| {
+                        if let Some(bounds) = app.graph_bounds.get() {
+                            let (x0, x1) = app.view.x_range();
+                            let (y0, y1) = app.view.y_range();
+                            let fx =
+                                f64::from((event.position.x - bounds.origin.x) / bounds.size.width);
+                            let fy = f64::from(
+                                (event.position.y - bounds.origin.y) / bounds.size.height,
+                            );
+                            if (0.0..=1.0).contains(&fx) && (0.0..=1.0).contains(&fy) {
+                                app.graph_hover = Some((x0 + fx * (x1 - x0), y1 - fy * (y1 - y0)));
+                                cx.notify();
+                            }
+                        }
                         if event.pressed_button != Some(MouseButton::Left) {
                             app.graph_drag = None;
                             return;
@@ -585,7 +1326,10 @@ impl Calc {
                         "x  {} … {}",
                         plot::readout(view.x_range().0),
                         plot::readout(view.x_range().1)
-                    ))),
+                    )))
+                    .when_some(hover_trace, |r, trace| {
+                        r.child(div().text_sm().text_color(p.accent).child(trace))
+                    }),
             )
             .when(self.show_roots && crossings.is_empty(), |c| {
                 c.child(p.label(self.tr("No roots or intersections in view")))
@@ -599,13 +1343,13 @@ impl Calc {
                             |j| format!("{} = {}", name[i], name[j]),
                         );
                         div()
-                            .border_1()
-                            .border_color(p.line)
-                            .rounded(px(6.))
-                            .px_2()
-                            .py_1()
+                            .bg(p.key)
+                            .rounded(px(16.))
+                            .when(p.high_contrast, |d| d.border_1().border_color(p.line))
+                            .px_3()
+                            .py_2()
                             .text_sm()
-                            .text_color(p.curves[i])
+                            .text_color(p.text)
                             .child(format!(
                                 "{title}  ({}, {})",
                                 plot::readout(x),
@@ -673,12 +1417,11 @@ fn paint_graph(
     for (i, segments) in curves.iter().enumerate() {
         let mut path = PathBuilder::stroke(px(2.2));
         for segment in segments {
-            let Some(&(x, y)) = segment.first() else {
-                continue;
-            };
-            path.move_to(screen(x, y));
-            for &(x, y) in &segment[1..] {
-                path.line_to(screen(x, y));
+            for pair in segment.windows(2) {
+                if let Some((a, b)) = plot::clip(pair[0], pair[1], (x0, x1), (y0, y1)) {
+                    path.move_to(screen(a.0, a.1));
+                    path.line_to(screen(b.0, b.1));
+                }
             }
         }
         if let Ok(path) = path.build() {
@@ -728,8 +1471,8 @@ fn paint_graph(
 #[cfg(test)]
 mod tests {
     use super::conversion_text;
+    use calculator_rs::{model::Notebook, units};
     use rust_decimal::Decimal;
-    use rustcalc::{i18n::Language, model::Notebook, units};
     use std::str::FromStr;
 
     fn convert(amount: &str, category: usize, from: usize, to: usize) -> Decimal {
@@ -779,7 +1522,7 @@ mod tests {
     #[test]
     fn the_shown_value_follows_the_decimal_mark_and_grouping() {
         let mut notebook = Notebook::default();
-        notebook.language = Language::Turkish;
+        notebook.numbers.mark = calculator_rs::numfmt::DecimalMark::Comma;
         assert_eq!(
             conversion_text(&notebook, convert("1234567", 0, 0, 1)),
             "1\u{A0}234,567",

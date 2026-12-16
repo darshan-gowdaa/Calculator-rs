@@ -245,7 +245,7 @@ fn lex(input: &str) -> Result<Vec<Token>, CalcError> {
         }
         if c.is_ascii_digit() || c == '.' || c == ',' {
             let start = i;
-            // A no-break space between digits is RustCalc's own digit grouping
+            // A no-break space between digits is calculator-rs's own digit grouping
             // (1 234 567), so a displayed result pastes back as one number.
             let grouping = |i: usize| {
                 chars[i] == crate::numfmt::GROUP_SEPARATOR
@@ -489,7 +489,7 @@ impl Parser {
                     // Any other name is a variable; `name(…)` multiplies implicitly.
                     None => {
                         // `(a; b)` is an argument list and never a value, so a
-                        // name in front of it is a call to a function RustCalc
+                        // name in front of it is a call to a function calculator-rs
                         // does not have. Name it: the parentheses are balanced,
                         // so letting the bracket be parsed as a value would end
                         // in "Missing closing parenthesis" and send the user to

@@ -1,0 +1,10 @@
+[package]
+name = "calculator-rs-packager"
+version = "0.10.0"
+edition = "2024"
+license = "MIT"
+authors = ["Darshan Gowda G S"]
+
+[dependencies]
+flate2 = "1"
+sha2 = "0.11"

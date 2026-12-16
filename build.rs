@@ -2,16 +2,16 @@ fn main() {
     #[cfg(windows)]
     {
         use std::{env, fs, path::PathBuf};
-        println!("cargo:rerun-if-changed=assets/rustcalc.ico");
-        let icon =
-            PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap()).join("assets/rustcalc.ico");
+        println!("cargo:rerun-if-changed=assets/calculator-rs.ico");
+        let icon = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap())
+            .join("assets/calculator-rs.ico");
         let icon = icon
             .to_str()
             .expect("UTF-8 resource path")
             .replace('\\', "/");
         let version = env!("CARGO_PKG_VERSION");
         let numbers = version.replace('.', ",");
-        let rc = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("rustcalc.rc");
+        let rc = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("calculator-rs.rc");
         fs::write(
             &rc,
             format!(
@@ -28,10 +28,11 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "FileDescription", "RustCalc"
+            VALUE "FileDescription", "calculator-rs"
+            VALUE "CompanyName", "Darshan Gowda G S"
             VALUE "FileVersion", "{version}"
-            VALUE "OriginalFilename", "rustcalc.exe"
-            VALUE "ProductName", "RustCalc"
+            VALUE "OriginalFilename", "calculator-rs.exe"
+            VALUE "ProductName", "calculator-rs"
             VALUE "ProductVersion", "{version}"
         END
     END
@@ -44,7 +45,7 @@ END
             ),
         )
         .expect("write Windows resources");
-        embed_resource::compile_for(&rc, ["rustcalc"], embed_resource::NONE)
+        embed_resource::compile_for(&rc, ["calculator-rs"], embed_resource::NONE)
             .manifest_optional()
             .expect("embed Windows resources");
     }

@@ -1,6 +1,6 @@
-# RustCalc kullanım kılavuzu
+# calculator-rs kullanım kılavuzu
 
-Bu kılavuz RustCalc'ın her bölümünü örneklerle anlatır. Aynı rehber uygulamanın
+Bu kılavuz calculator-rs'ın her bölümünü örneklerle anlatır. Aynı rehber uygulamanın
 içinde de var: **F1**'e basın veya kenar çubuğunda **? Yardım**'ı seçin. Dili
 kenar çubuğundaki **EN / TR** ile değiştirebilirsiniz; seçiminiz kaydedilir.
 [English user guide](USER_GUIDE.md)
@@ -69,7 +69,7 @@ Virgül veya nokta kullanabilirsiniz: `1,5` ve `1.5` ikisi de bir buçuktur.
 
 ## Yüzde
 
-RustCalc yüzdeyi alışverişte kullandığımız hesap makineleri gibi hesaplar: bir
+calculator-rs yüzdeyi alışverişte kullandığımız hesap makineleri gibi hesaplar: bir
 sayıya yüzde eklemek veya çıkarmak, sayıyı kendisinin o payı kadar değiştirir.
 
 | Yazdığınız | Sonuç | Anlamı |
@@ -101,7 +101,7 @@ Normal aritmetik tam ondalık hesaplanır:
 
 Sonuçlar en fazla 28 ondalık basamak içerebilir ve yaklaşık ±7,9 × 10²⁸
 büyüklüğüne kadar çıkabilir. `1/3` gibi hiç bitmeyen bir bölme ≈ ile işaretlenir
-ve 15 anlamlı basamakla gösterilir (`≈ 0.333333333333333`); RustCalc içeride 28
+ve 15 anlamlı basamakla gösterilir (`≈ 0.333333333333333`); calculator-rs içeride 28
 basamak tutar, bu yüzden `1/3*3` yine `1` verir.
 
 Bilimsel fonksiyonlar (kök, logaritma, trigonometri, tam sayı olmayan üsler)
@@ -256,7 +256,7 @@ başka birinin paylaştığı formülleri ekler. Ayrıntılar:
 
 ## Hesap notları
 
-Ctrl+6 (macOS’ta Cmd+6) veya `rustcalc --notes` ile açın. Enter ile yeni
+Ctrl+6 (macOS’ta Cmd+6) veya `calculator-rs --notes` ile açın. Enter ile yeni
 satıra geçin, ↑ ve ↓ ile satırlar arasında gezinin. Metin ve hesaplamaları
 birlikte yazabilirsiniz. `#` veya `//` ile satırın kalanını yorum yapın.
 
@@ -273,7 +273,7 @@ Sonuçlar sağda görünür ve düzenlemelerle yenilenir. `ans` önce hesap
 makinesinin sonucunu, sonra son başarılı satırın sonucunu kullanır. Sayfadaki
 atamalar hesap makinesinin değişkenlerini veya geçmişini değiştirmez.
 **+ Yeni sayfa** ile sayfa ekleyin, oklarla geçiş yapın. Sayfalar yerel kaydedilir.
-RustCalc açıkken her sayfanın imleç konumu, kaydırma konumu ve geri alma
+calculator-rs açıkken her sayfanın imleç konumu, kaydırma konumu ve geri alma
 geçmişi ayrı ayrı korunur.
 
 `to` ile birim simgelerini veya üç harfli para birimi kodlarını kullanın.
@@ -347,7 +347,7 @@ bir fonksiyonun nedeni grafiğin altında yazar.
   - **Sayılar** — ondalık ayırıcı (dile göre: Türkçede virgül, İngilizcede
     nokta; ya da her zaman nokta veya virgül), basamak gruplama (`1 234 567`) ve
     gösterilen ondalık basamak sayısı (tüm basamaklar veya yarım yukarı
-    yuvarlanmış sabit 0–10). Yalnızca görünüm değişir: RustCalc tüm
+    yuvarlanmış sabit 0–10). Yalnızca görünüm değişir: calculator-rs tüm
     basamaklarla hesaplar, iki ayırıcıyı da yazabilirsiniz ve kopyalanan
     sonuçlar gruplanmaz, böylece geri yapıştırılabilir.
   - **Kısayollar** — tüm klavye kısayolları ve tuşları. Birine tıklayın, sonra
@@ -355,27 +355,27 @@ bir fonksiyonun nedeni grafiğin altında yazar.
     Delete kısayolu kaldırır. Başka bir komutun kullandığı tuşlar yenisine
     taşınır (öteki kısayolsuz kalır), **Kısayolları sıfırla** aşağıdaki
     varsayılanları geri getirir. Yardım (F1) geçerli kısayolları listeler.
-- Ctrl+1 ile Ctrl+6 altı çalışma alanı arasında geçiş yapar. RustCalc en son
+- Ctrl+1 ile Ctrl+6 altı çalışma alanı arasında geçiş yapar. calculator-rs en son
   kullandığınız çalışma alanını, tuş takımını, dönüştürücü birimlerini ve
   formülü yeniden açar.
 - **Hakkında ve güncellemeler** sürümü gösterir, güncelleme denetler ve otomatik
   güncellemeyi ayarlar: **Kapalı** (varsayılan), **Bana bildir** veya **Otomatik
   yükle**. Uygulama ilk açılışta bir kez sorar. Otomatik kurulumlar da elle
-  kurulumlar gibi doğrulanır ve yeniden başlatınca etkinleşir; RustCalc kendini
+  kurulumlar gibi doğrulanır ve yeniden başlatınca etkinleşir; calculator-rs kendini
   asla kendiliğinden yeniden başlatmaz.
-- Komut satırında `rustcalc update --rollback`, son güncellemenin yerine koyduğu
+- Komut satırında `calculator-rs update --rollback`, son güncellemenin yerine koyduğu
   sürüme geri döner; tekrar çalıştırmak yeni sürüme döndürür.
 - Tab ve Shift+Tab ile denetimler arasında dolaşabilir, Enter veya Boşluk ile
   düğmelere basabilirsiniz. GPUI ekran okuyucu entegrasyonu beklemede.
 
 Her şey bilgisayarınızda kalır: geçmiş, bellek, ayarlar ve formülleriniz
-Windows'ta `%APPDATA%\RustCalc\data\app.ron`, Linux'ta
-`~/.local/share/rustcalc/app.ron`, macOS'ta
-`~/Library/Application Support/RustCalc/app.ron` dosyasında saklanır. Güncelleme
+Windows'ta `%APPDATA%\calculator-rs\data\app.ron`, Linux'ta
+`~/.local/share/calculator-rs/app.ron`, macOS'ta
+`~/Library/Application Support/calculator-rs/app.ron` dosyasında saklanır. Güncelleme
 ve kaldırma bu verileri silmez.
 
-RustCalc Windows, Linux ve macOS'ta çalışır. Linux ve macOS'ta kurulum için
-`sh install.sh`, kaldırmak için `sh ~/.local/opt/rustcalc/uninstall.sh`
+calculator-rs Windows, Linux ve macOS'ta çalışır. Linux ve macOS'ta kurulum için
+`sh install.sh`, kaldırmak için `sh ~/.local/opt/calculator-rs/uninstall.sh`
 kullanın; ayrıntılar [kurulum belgesinde](INSTALLATION.md) (İngilizce).
 
 ## Sık sorulan sorular

@@ -14,6 +14,21 @@ fn demo(cx: &mut TestAppContext) -> (WindowHandle<Root>, Entity<Calc>) {
 }
 
 #[gpui::test]
+fn navigation_renders_with_motion_enabled(cx: &mut TestAppContext) {
+    let (window, view) = demo(cx);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.update(|window, cx| {
+        view.update(cx, |app, cx| {
+            app.isolated = false;
+            app.reduced_motion = false;
+            app.open_page(Page::Converter, window, cx);
+        });
+        window.draw(cx).clear();
+    });
+    view.read_with(&visual, |app, _| assert_eq!(app.page, Page::Converter));
+}
+
+#[gpui::test]
 fn notes_edit_lines_and_switch_pages_without_committing(cx: &mut TestAppContext) {
     let (window, view) = demo(cx);
     let mut visual = VisualTestContext::from_window(window.into(), cx);
@@ -140,7 +155,7 @@ fn notes_follow_the_caret_on_paste_and_keep_rates_when_offline(cx: &mut TestAppC
         assert_eq!(app.notebook.notes.texts[1], text);
         app.request_rates(cx, || {
             let json = r#"{"base":"EUR","date":"2100-01-01","rates":{"USD":1.25,"TRY":50}}"#;
-            Some((json.to_owned(), rustcalc::notes::Rates::parse(json)?))
+            Some((json.to_owned(), calculator_rs::notes::Rates::parse(json)?))
         });
     });
     visual.run_until_parked();
@@ -178,15 +193,14 @@ fn all_calculator_keys_fit_the_minimum_window(cx: &mut TestAppContext) {
             visual.simulate_resize(viewport);
             view.update(&mut visual, |app, cx| {
                 app.notebook.scientific = scientific;
-                app.notebook.language = rustcalc::i18n::Language::English;
+                app.notebook.language = calculator_rs::i18n::Language::English;
                 cx.notify();
             });
             visual.run_until_parked();
             visual.update(|window, cx| {
                 window.draw(cx).clear();
             });
-            let keys =
-                "clear ( ) backspace / 7 8 9 % * 4 5 6 ^2 - 1 2 3 sqrt( + negate 0 . ans equals";
+            let keys = "clear_entry clear ( ) backspace / 7 8 9 % * 4 5 6 ^2 - 1 2 3 sqrt( + negate 0 . ans equals";
             let scientific_keys =
                 "sin( cos( tan( ln( log( asin( acos( atan( exp( abs( pi e ^ ! reciprocal";
             for key in keys
@@ -283,4 +297,111 @@ fn shortcut_navigation_keeps_the_saved_notebook_and_returns_to_the_calculator(
             assert_eq!(app.notebook.answer, "5040");
         });
     }
+}
+
+#[gpui::test]
+fn welcome_screen_changes_theme_and_finishes_into_calculator(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    let mut entity = None;
+    let window = cx.add_window(|window, cx| {
+        let view = cx.new(|cx| Calc::new(&["--demo".into(), "--welcome".into()], window, cx));
+        entity = Some(view.clone());
+        Root::new(view, window, cx)
+    });
+    cx.run_until_parked();
+    let view = entity.unwrap();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(minimum_window_size());
+    visual.update(|w, cx| {
+        view.update(cx, |app, _| {
+            app.reduced_motion = false;
+        });
+        w.draw(cx).clear();
+    });
+    visual.run_until_parked();
+    cx.background_executor
+        .advance_clock(std::time::Duration::from_secs(1));
+    visual.run_until_parked();
+    visual.update(|w, cx| w.draw(cx).clear());
+    view.read_with(&visual, |app, _| {
+        assert!(app.show_welcome);
+        assert!(!app.notebook.welcome_seen);
+    });
+    // Real mouse clicks across theme, swatch, and Start button with animations active.
+    let light_btn = visual.debug_bounds("welcome-appearance-2").unwrap();
+    visual.simulate_click(light_btn.center(), Default::default());
+    visual.run_until_parked();
+    cx.background_executor
+        .advance_clock(std::time::Duration::from_secs(1));
+    visual.run_until_parked();
+    visual.update(|w, cx| w.draw(cx).clear());
+    let swatch_btn = visual.debug_bounds("welcome-swatch-3").unwrap();
+    visual.simulate_click(swatch_btn.center(), Default::default());
+    visual.run_until_parked();
+    cx.background_executor
+        .advance_clock(std::time::Duration::from_secs(1));
+    visual.run_until_parked();
+    visual.update(|w, cx| w.draw(cx).clear());
+    let start_btn = visual.debug_bounds("welcome-start").unwrap();
+    assert!(
+        start_btn.bottom() <= minimum_window_size().height,
+        "welcome-start clipped below minimum height: {start_btn:?}"
+    );
+    visual.simulate_click(start_btn.center(), Default::default());
+    visual.run_until_parked();
+    visual.update(|w, cx| w.draw(cx).clear());
+    view.read_with(&visual, |app, _| {
+        assert!(!app.show_welcome);
+        assert!(app.notebook.welcome_seen);
+        assert!(app.notebook.light);
+        assert_eq!(app.notebook.color_seed, Some(0x008577));
+    });
+    // Verify all 8 workspaces + Help + About + Settings + History render cleanly at compact and expanded sizes.
+    for viewport in [minimum_window_size(), size(px(1200.), px(810.))] {
+        visual.simulate_resize(viewport);
+        for page in Page::ALL {
+            visual.update(|w, cx| {
+                view.update(cx, |app, cx| app.open_page(page, w, cx));
+            });
+            visual.run_until_parked();
+            visual.update(|w, cx| w.draw(cx).clear());
+        }
+        for panel in [
+            super::Panel::History,
+            super::Panel::Help,
+            super::Panel::Updates,
+            super::Panel::Settings,
+        ] {
+            visual.update(|w, cx| {
+                view.update(cx, |app, cx| app.open_panel(panel, w, cx));
+            });
+            visual.run_until_parked();
+            visual.update(|w, cx| w.draw(cx).clear());
+        }
+    }
+}
+
+#[gpui::test]
+fn keyboard_ce_negate_and_history_recall_work(cx: &mut TestAppContext) {
+    let (window, view) = demo(cx);
+    cx.simulate_keystrokes(window.into(), "1 2 + 5 f9");
+    view.read_with(cx, |app, cx| {
+        assert_eq!(app.expression.read(cx).value().as_ref(), "12+(-5)");
+    });
+    cx.simulate_keystrokes(window.into(), "f9 delete");
+    view.read_with(cx, |app, cx| {
+        assert_eq!(app.expression.read(cx).value().as_ref(), "12+");
+    });
+    cx.simulate_keystrokes(window.into(), "8 enter");
+    view.read_with(cx, |app, _| {
+        assert_eq!(app.notebook.answer, "20");
+    });
+    cx.simulate_keystrokes(window.into(), "up");
+    view.read_with(cx, |app, cx| {
+        assert_eq!(app.expression.read(cx).value().as_ref(), "12+8");
+    });
+    cx.simulate_keystrokes(window.into(), "down");
+    view.read_with(cx, |app, cx| {
+        assert_eq!(app.expression.read(cx).value().as_ref(), "");
+    });
 }

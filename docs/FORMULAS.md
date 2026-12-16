@@ -1,7 +1,7 @@
 # Formulas
 
 The **Formulas** workspace runs reusable calculations: you enter values, results
-update as you type. RustCalc ships 21 templates and lets you create your own.
+update as you type. calculator-rs ships 21 templates and lets you create your own.
 
 ## Templates
 
@@ -108,7 +108,7 @@ bounded calculator engine.
 
 ```json
 {
-  "format": "rustcalc-formulas",
+  "format": "calculator-rs-formulas",
   "version": 1,
   "formulas": [
     {
@@ -122,5 +122,5 @@ bounded calculator engine.
 }
 ```
 
-Your formulas are stored with history and preferences in the RustCalc state file
+Your formulas are stored with history and preferences in the calculator-rs state file
 and survive updates.

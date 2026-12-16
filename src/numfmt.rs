@@ -7,13 +7,13 @@ use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 
 /// Groups digits in threes. A no-break space is unambiguous in both
-/// languages, unlike `.` or `,`, which RustCalc reads as decimal marks, and
+/// languages, unlike `.` or `,`, which calculator-rs reads as decimal marks, and
 /// unlike narrower spaces it exists in every bundled font.
 pub const GROUP_SEPARATOR: char = '\u{A0}';
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DecimalMark {
-    /// A comma in Turkish, a point in English.
+    /// A point in English, unless Comma is explicitly chosen in Settings.
     #[default]
     Automatic,
     Point,
@@ -40,10 +40,9 @@ impl Default for NumberStyle {
 }
 
 impl NumberStyle {
-    pub fn comma(self, language: Language) -> bool {
+    pub fn comma(self, _language: Language) -> bool {
         match self.mark {
-            DecimalMark::Automatic => language == Language::Turkish,
-            DecimalMark::Point => false,
+            DecimalMark::Automatic | DecimalMark::Point => false,
             DecimalMark::Comma => true,
         }
     }
@@ -55,7 +54,7 @@ impl NumberStyle {
     }
 
     /// The text placed on the clipboard: every digit with the chosen decimal
-    /// mark and no grouping, so it pastes back into RustCalc and spreadsheets
+    /// mark and no grouping, so it pastes back into calculator-rs and spreadsheets
     /// without losing what fixed decimals hide.
     pub fn copy(self, canonical: &str, language: Language) -> String {
         Self {
@@ -103,7 +102,6 @@ impl NumberStyle {
 mod tests {
     use super::*;
     const EN: Language = Language::English;
-    const TR: Language = Language::Turkish;
 
     fn style(mark: DecimalMark, grouping: bool, decimals: Option<u32>) -> NumberStyle {
         NumberStyle {
@@ -114,16 +112,15 @@ mod tests {
     }
 
     #[test]
-    fn grouping_and_marks_follow_the_language() {
+    fn grouping_and_marks_follow_the_style() {
         let auto = NumberStyle::default();
         assert_eq!(auto.show("1234567.891", EN), "1\u{A0}234\u{A0}567.891");
-        assert_eq!(auto.show("1234567.891", TR), "1\u{A0}234\u{A0}567,891");
         assert_eq!(auto.show("-1234", EN), "-1\u{A0}234");
         assert_eq!(auto.show("999", EN), "999");
-        assert_eq!(auto.show("0.5", TR), "0,5");
+        assert_eq!(auto.show("0.5", EN), "0.5");
         assert_eq!(auto.show("2.500", EN), "2.5");
         let point = style(DecimalMark::Point, false, None);
-        assert_eq!(point.show("1234.5", TR), "1234.5");
+        assert_eq!(point.show("1234.5", EN), "1234.5");
         let comma = style(DecimalMark::Comma, false, None);
         assert_eq!(comma.show("1234.5", EN), "1234,5");
     }
@@ -141,8 +138,8 @@ mod tests {
 
     #[test]
     fn copies_are_ungrouped_and_parse_back() {
-        let auto = NumberStyle::default();
-        let copied = auto.copy("1234567.25", TR);
+        let comma = style(DecimalMark::Comma, true, None);
+        let copied = comma.copy("1234567.25", EN);
         assert_eq!(copied, "1234567,25");
         let back = crate::engine::evaluate(&copied, Default::default()).unwrap();
         assert_eq!(back.text(), "1234567.25");
@@ -151,7 +148,7 @@ mod tests {
         assert_eq!(rounded.show("0.3333", EN), "0");
         assert_eq!(rounded.copy("0.3333", EN), "0.3333");
         // What is shown, grouping included, also parses back.
-        let shown = auto.show("2469135.5", TR);
+        let shown = comma.show("2469135.5", EN);
         let back = crate::engine::evaluate(&shown, Default::default()).unwrap();
         assert_eq!(back.text(), "2469135.5");
     }

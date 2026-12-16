@@ -9,6 +9,14 @@ use std::{
 
 pub const HISTORY_LIMIT: usize = 500;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ColorStyle {
+    #[default]
+    Tonal,
+    Neutral,
+    Expressive,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entry {
     pub expression: String,
@@ -116,12 +124,17 @@ pub struct Notebook {
     pub follow_system_theme: bool,
     /// White and yellow on black with strong outlines, chosen in Settings.
     pub high_contrast: bool,
+    /// Material seed color; absent in notebooks created before color settings.
+    pub color_seed: Option<u32>,
+    pub color_style: ColorStyle,
     /// Interface scale; 0 (an older save) means 100%.
     pub zoom: f32,
     /// Named values from `name = expression`, by lower-case name.
     pub variables: BTreeMap<String, Variable>,
     /// Changed keyboard shortcuts by command; an empty text removes one.
     pub shortcuts: BTreeMap<String, String>,
+    /// Whether the first-launch Welcome Screen has been completed.
+    pub welcome_seen: bool,
     #[serde(skip)]
     history_undo: Vec<Vec<(usize, Entry)>>,
 }

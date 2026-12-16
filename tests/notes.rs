@@ -1,4 +1,4 @@
-use rustcalc::{
+use calculator_rs::{
     model::Notebook,
     notes::{
         Line::{self, *},

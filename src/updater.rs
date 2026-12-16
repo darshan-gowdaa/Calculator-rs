@@ -11,15 +11,15 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub const REPOSITORY: &str = "ersinkoc/rustcalc";
-pub const RELEASES_URL: &str = "https://github.com/ersinkoc/rustcalc/releases";
-pub const API_URL: &str = "https://api.github.com/repos/ersinkoc/rustcalc/releases/latest";
-pub const WINDOWS_ASSET: &str = "rustcalc-windows-x86_64.exe";
-pub const WINDOWS_ARM_ASSET: &str = "rustcalc-windows-aarch64.exe";
-pub const LINUX_ASSET: &str = "rustcalc-linux-x86_64";
-pub const LINUX_ARM_ASSET: &str = "rustcalc-linux-aarch64";
-pub const MACOS_ARM_ASSET: &str = "rustcalc-macos-aarch64";
-pub const MACOS_INTEL_ASSET: &str = "rustcalc-macos-x86_64";
+pub const REPOSITORY: &str = "unconfigured/calculator-rs";
+pub const RELEASES_URL: &str = "https://example.invalid/releases";
+pub const API_URL: &str = "https://example.invalid/releases/latest";
+pub const WINDOWS_ASSET: &str = "calculator-rs-windows-x86_64.exe";
+pub const WINDOWS_ARM_ASSET: &str = "calculator-rs-windows-aarch64.exe";
+pub const LINUX_ASSET: &str = "calculator-rs-linux-x86_64";
+pub const LINUX_ARM_ASSET: &str = "calculator-rs-linux-aarch64";
+pub const MACOS_ARM_ASSET: &str = "calculator-rs-macos-aarch64";
+pub const MACOS_INTEL_ASSET: &str = "calculator-rs-macos-x86_64";
 
 /// The release binary this build updates itself from, or `None` on platforms
 /// without official binaries.
@@ -117,7 +117,7 @@ impl Fetch for GitHub {
             .get(url)
             .header(
                 "User-Agent",
-                concat!("RustCalc/", env!("CARGO_PKG_VERSION")),
+                concat!("calculator-rs/", env!("CARGO_PKG_VERSION")),
             )
             .header("Accept", "application/vnd.github+json")
             .call()
@@ -182,9 +182,9 @@ pub fn check_with(fetch: &impl Fetch, current: &str) -> Result<Option<UpdatePlan
     plan_release(release, current)
 }
 pub fn check() -> Result<Option<UpdatePlan>, String> {
-    ensure_supported_platform()?;
-    check_with(&GitHub, env!("CARGO_PKG_VERSION"))
+    Err("Updates are unavailable until a release source is configured.".into())
 }
+#[expect(dead_code, reason = "retained for disabled self-updater")]
 fn ensure_supported_platform() -> Result<(), String> {
     match PLATFORM_ASSET {
         Some(_) => Ok(()),
@@ -307,7 +307,7 @@ fn install_using(
     let builder = || {
         let mut builder = tempfile::Builder::new();
         builder
-            .prefix(".rustcalc-update-")
+            .prefix(".calculator-rs-update-")
             .suffix(std::env::consts::EXE_SUFFIX);
         builder
     };
@@ -329,7 +329,7 @@ fn install_using(
 /// output is bounded; a hung or noisy process cannot stall the updater forever.
 pub fn verify_candidate_version(path: &Path, expected: &Version) -> Result<(), String> {
     let output = probe_version(path)?;
-    if output != format!("rustcalc {expected}") {
+    if output != format!("calculator-rs {expected}") {
         return Err("The downloaded executable does not match the release version".into());
     }
     Ok(())
@@ -400,16 +400,20 @@ fn spawn_probe(mut spawn: impl FnMut() -> io::Result<Child>) -> io::Result<Child
 }
 
 /// Where an update keeps the executable it replaced, in the same folder:
-/// `rustcalc.exe` keeps `rustcalc.previous.exe`, `rustcalc` keeps
-/// `rustcalc.previous`.
+/// `calculator-rs.exe` keeps `calculator-rs.previous.exe`, `calculator-rs` keeps
+/// `calculator-rs.previous`.
 pub fn previous_path(exe: &Path) -> PathBuf {
     let stem = exe
         .file_stem()
         .and_then(|s| s.to_str())
-        .unwrap_or("rustcalc");
+        .unwrap_or("calculator-rs");
     exe.with_file_name(format!("{stem}.previous{}", std::env::consts::EXE_SUFFIX))
 }
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "retained for disabled self-updater")
+)]
 fn update_guard(exe: &Path) -> Result<File, String> {
     let mut path = exe.as_os_str().to_os_string();
     path.push(".update-lock");
@@ -419,26 +423,30 @@ fn update_guard(exe: &Path) -> Result<File, String> {
         .create(true)
         .truncate(false)
         .open(path)
-        .map_err(|e| format!("Could not open the RustCalc update lock: {e}"))?;
+        .map_err(|e| format!("Could not open the calculator-rs update lock: {e}"))?;
     file.try_lock().map_err(|error| match error {
-        std::fs::TryLockError::WouldBlock => "Another RustCalc update is running.".into(),
+        std::fs::TryLockError::WouldBlock => "Another calculator-rs update is running.".into(),
         std::fs::TryLockError::Error(error) => {
-            format!("Could not lock RustCalc for the update: {error}")
+            format!("Could not lock calculator-rs for the update: {error}")
         }
     })?;
     Ok(file)
 }
 
+#[expect(dead_code, reason = "retained for disabled self-updater")]
 fn ensure_current_executable(exe: &Path) -> Result<(), String> {
-    let expected = format!("rustcalc {}", env!("CARGO_PKG_VERSION"));
+    let expected = format!("calculator-rs {}", env!("CARGO_PKG_VERSION"));
     if probe_version(exe)? != expected {
-        return Err("RustCalc was replaced by another process. Restart before updating.".into());
+        return Err(
+            "calculator-rs was replaced by another process. Restart before updating.".into(),
+        );
     }
     Ok(())
 }
 
 /// Copy the running executable aside before an update replaces it. A failed
 /// copy does not block the update; it only means there is nothing to restore.
+#[expect(dead_code, reason = "retained for disabled self-updater")]
 fn keep_previous(exe: &Path) -> Result<(), String> {
     // fs::copy keeps the execute permission on Unix.
     std::fs::copy(exe, previous_path(exe))
@@ -459,13 +467,13 @@ pub fn rollback_with(
     }
     let restored = probe_version(&previous)
         .ok()
-        .and_then(|output| output.strip_prefix("rustcalc ").map(str::to_owned))
+        .and_then(|output| output.strip_prefix("calculator-rs ").map(str::to_owned))
         .filter(|version| Version::parse(version).is_ok())
         .ok_or("The previous version could not be started, so it was not restored")?;
     let current = std::fs::read(exe).map_err(|e| e.to_string())?;
     let directory = exe.parent().unwrap_or(Path::new("."));
     let mut staged = tempfile::Builder::new()
-        .prefix("rustcalc-rollback-")
+        .prefix("calculator-rs-rollback-")
         .suffix(std::env::consts::EXE_SUFFIX)
         .tempfile_in(directory)
         .map_err(|e| e.to_string())?;
@@ -483,7 +491,7 @@ pub fn rollback_with(
 
 /// The real path of the running program, captured on first use (main calls
 /// this at startup). A command reached through a symlink (such as
-/// `~/.local/bin/rustcalc`) resolves to the installed file. Linux reports a
+/// `~/.local/bin/calculator-rs`) resolves to the installed file. Linux reports a
 /// replaced program as `… (deleted)`, so the path must be known before any
 /// update replaces it.
 pub fn running_executable() -> Result<PathBuf, String> {
@@ -500,9 +508,12 @@ pub fn running_executable() -> Result<PathBuf, String> {
 /// Puts a staged executable in place of the running one. Unix renames over
 /// the remembered path (atomic, and correct after an earlier update in this
 /// session); Windows needs self-replace to move the locked file aside.
+#[expect(dead_code, reason = "retained for disabled self-updater")]
 fn replace_running(staged: &Path) -> Result<(), String> {
     let failed = |e: &dyn std::fmt::Display| {
-        format!("Could not replace the executable; close other RustCalc windows and retry: {e}")
+        format!(
+            "Could not replace the executable; close other calculator-rs windows and retry: {e}"
+        )
     };
     #[cfg(unix)]
     {
@@ -513,7 +524,7 @@ fn replace_running(staged: &Path) -> Result<(), String> {
         // Staged on another file system: copy beside the program, then rename.
         let directory = exe.parent().unwrap_or(Path::new("."));
         let copy = tempfile::Builder::new()
-            .prefix(".rustcalc-replace-")
+            .prefix(".calculator-rs-replace-")
             .tempfile_in(directory)
             .map_err(|e| failed(&e))?
             .into_temp_path();
@@ -526,26 +537,21 @@ fn replace_running(staged: &Path) -> Result<(), String> {
 }
 
 pub fn rollback() -> Result<String, String> {
-    ensure_supported_platform()?;
-    let exe = running_executable()?;
-    let _guard = update_guard(&exe)?;
-    ensure_current_executable(&exe)?;
-    rollback_with(&exe, replace_running)
+    Err("Updates are unavailable until a release source is configured.".into())
 }
-pub fn install(plan: &UpdatePlan) -> Result<(), String> {
-    ensure_supported_platform()?;
-    let exe = running_executable()?;
-    let _guard = update_guard(&exe)?;
-    ensure_current_executable(&exe)?;
-    install_with(&GitHub, plan, |path| {
-        let _ = keep_previous(&exe);
-        replace_running(path)
-    })
+pub fn install(_plan: &UpdatePlan) -> Result<(), String> {
+    Err("Updates are unavailable until a release source is configured.".into())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn release_operations_are_disabled_without_a_configured_source() {
+        assert!(check().is_err());
+        assert!(rollback().is_err());
+    }
 
     #[cfg(target_os = "linux")]
     #[test]
@@ -576,11 +582,11 @@ mod tests {
     #[test]
     fn update_lock_excludes_other_writers_until_the_guard_drops() {
         let dir = tempfile::tempdir().unwrap();
-        let exe = dir.path().join("rustcalc");
+        let exe = dir.path().join("calculator-rs");
         let guard = update_guard(&exe).unwrap();
         assert_eq!(
             update_guard(&exe).unwrap_err(),
-            "Another RustCalc update is running."
+            "Another calculator-rs update is running."
         );
         drop(guard);
         assert!(update_guard(&exe).is_ok());

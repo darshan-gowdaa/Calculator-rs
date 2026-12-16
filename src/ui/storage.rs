@@ -1,4 +1,4 @@
-use rustcalc::{history, model::Notebook};
+use calculator_rs::{history, model::Notebook};
 use std::{collections::BTreeMap, io::ErrorKind, path::PathBuf};
 
 const NOTEBOOK: &str = "notebook-v1";
@@ -12,9 +12,20 @@ pub(super) struct Storage {
 
 impl Storage {
     pub(super) fn open() -> Result<(Self, Notebook), String> {
-        let dirs = directories::ProjectDirs::from("", "", "RustCalc")
-            .ok_or("Could not locate the RustCalc data directory.")?;
-        Self::load(dirs.data_dir().join("app.ron"))
+        let dirs = directories::ProjectDirs::from("", "", "calculator-rs")
+            .ok_or("Could not locate the calculator-rs data directory.")?;
+        let path = dirs.data_dir().join("app.ron");
+        if !path.exists()
+            && let Some(old) = directories::ProjectDirs::from("", "", "RustCalc")
+            && old.data_dir().join("app.ron").exists()
+        {
+            let (mut store, notebook) = Self::load(old.data_dir().join("app.ron"))?;
+            store.path = path;
+            // Force the first save to create the new file, preserving the original.
+            store.values.remove(NOTEBOOK);
+            return Ok((store, notebook));
+        }
+        Self::load(path)
     }
 
     fn load(path: PathBuf) -> Result<(Self, Notebook), String> {
@@ -60,7 +71,7 @@ mod tests {
         std::fs::write(&path, old).unwrap();
         let (mut storage, mut notebook) = Storage::load(path.clone()).unwrap();
         assert_eq!(notebook.answer, "42");
-        assert_eq!(notebook.language, rustcalc::i18n::Language::Turkish);
+        assert_eq!(notebook.language, calculator_rs::i18n::Language::English);
         notebook.calculate("ans + 1").unwrap();
         *notebook.notes.current() = "Budget\n500 usd to try\n".into();
         notebook.notes.add();

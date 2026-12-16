@@ -1,6 +1,6 @@
 use super::app::{Calc, Page, Panel};
 use gpui::{Context, Focusable, KeyDownEvent, Keystroke, Window};
-use gpui_component::input::SelectAll;
+use gpui_component::input::{Delete, MoveDown, MoveUp, SelectAll};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -16,13 +16,15 @@ pub(super) enum Command {
 }
 
 impl Command {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 15] = [
         Self::Page(Page::Calculator),
         Self::Page(Page::Converter),
         Self::Page(Page::Programmer),
         Self::Page(Page::Graph),
         Self::Page(Page::Formulas),
         Self::Page(Page::Notes),
+        Self::Page(Page::Dates),
+        Self::Page(Page::Currency),
         Self::ZoomIn,
         Self::ZoomOut,
         Self::ZoomReset,
@@ -53,6 +55,8 @@ impl Command {
             Self::Page(Page::Graph) => "Graph workspace",
             Self::Page(Page::Formulas) => "Formulas workspace",
             Self::Page(Page::Notes) => "Math notes",
+            Self::Page(Page::Dates) => "Date calculation",
+            Self::Page(Page::Currency) => "Currency",
             Self::ZoomIn => "Enlarge the text",
             Self::ZoomOut => "Shrink the text",
             Self::ZoomReset => "Reset the text size",
@@ -71,6 +75,8 @@ impl Command {
             Self::Page(Page::Graph) => "Ctrl+4",
             Self::Page(Page::Formulas) => "Ctrl+5",
             Self::Page(Page::Notes) => "Ctrl+6",
+            Self::Page(Page::Dates) => "Ctrl+7",
+            Self::Page(Page::Currency) => "Ctrl+8",
             Self::ZoomIn => "Ctrl+Plus",
             Self::ZoomOut => "Ctrl+Minus",
             Self::ZoomReset => "Ctrl+0",
@@ -161,6 +167,116 @@ fn key_name(keystroke: &Keystroke) -> String {
 }
 
 impl Calc {
+    fn can_step_history(&self, window: &Window, cx: &Context<Self>) -> bool {
+        self.panel == Panel::Workspace
+            && self.page == Page::Calculator
+            && !self.show_welcome
+            && self.shortcut_capture.is_none()
+            && !self.search.read(cx).focus_handle(cx).is_focused(window)
+            && !self.notebook.entries.is_empty()
+    }
+
+    fn step_history(&mut self, up: bool, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if !self.can_step_history(window, cx) {
+            return false;
+        }
+        let entries = &self.notebook.entries;
+        if up {
+            let next = match self.history_cursor {
+                None => {
+                    let draft = if self.committed.is_some() {
+                        String::new()
+                    } else {
+                        self.expression.read(cx).value().to_string()
+                    };
+                    self.history_draft = Some(draft);
+                    entries.len() - 1
+                }
+                Some(index) => index.saturating_sub(1),
+            };
+            self.history_cursor = Some(next);
+            self.committed = None;
+            Self::set(
+                &self.expression,
+                entries[next].expression.clone(),
+                window,
+                cx,
+            );
+            self.focus_expression(window, cx);
+            true
+        } else if let Some(index) = self.history_cursor {
+            if index + 1 < entries.len() {
+                let next = index + 1;
+                self.history_cursor = Some(next);
+                self.committed = None;
+                Self::set(
+                    &self.expression,
+                    entries[next].expression.clone(),
+                    window,
+                    cx,
+                );
+            } else {
+                self.history_cursor = None;
+                self.committed = None;
+                let draft = self.history_draft.take().unwrap_or_default();
+                Self::set(&self.expression, draft, window, cx);
+            }
+            self.focus_expression(window, cx);
+            true
+        } else {
+            false
+        }
+    }
+
+    pub(super) fn on_delete_action(
+        &mut self,
+        _: &Delete,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(command) = self.shortcut_capture {
+            assign(&mut self.notebook.shortcuts, command, None);
+            self.shortcut_capture = None;
+            self.save();
+            cx.stop_propagation();
+            cx.notify();
+            return;
+        }
+        if self.panel == Panel::Workspace
+            && self.page == Page::Calculator
+            && !self.show_welcome
+            && !self.search.read(cx).focus_handle(cx).is_focused(window)
+        {
+            self.calc_action("clear_entry", window, cx);
+            cx.stop_propagation();
+            cx.notify();
+        }
+    }
+
+    pub(super) fn on_move_up_action(
+        &mut self,
+        _: &MoveUp,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.step_history(true, window, cx) {
+            cx.stop_propagation();
+            cx.notify();
+        }
+    }
+
+    pub(super) fn on_move_down_action(
+        &mut self,
+        _: &MoveDown,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.step_history(false, window, cx) {
+            cx.stop_propagation();
+            cx.notify();
+        }
+    }
+
     pub fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.handle_key(&event.keystroke, window, cx) {
             window.prevent_default();
@@ -230,6 +346,10 @@ impl Calc {
             return true;
         }
         if key == "escape" {
+            if self.show_welcome {
+                self.finish_welcome(window, cx);
+                return true;
+            }
             if self.pending_history.take().is_some() {
                 return true;
             }
@@ -260,7 +380,7 @@ impl Calc {
         {
             match key {
                 "home" => {
-                    self.view = rustcalc::plot::Viewport::default();
+                    self.view = calculator_rs::plot::Viewport::default();
                     return true;
                 }
                 "=" | "+" => {
@@ -284,6 +404,49 @@ impl Calc {
                 self.view.pan(dx, dy);
                 return true;
             }
+        }
+        if key == "f9"
+            && !m.control
+            && !m.platform
+            && !m.alt
+            && self.panel == Panel::Workspace
+            && self.page == Page::Calculator
+        {
+            self.calc_action("negate", window, cx);
+            return true;
+        }
+        if matches!(key, "delete" | "clear")
+            && !m.control
+            && !m.platform
+            && !m.alt
+            && self.panel == Panel::Workspace
+            && self.page == Page::Calculator
+            && !self.show_welcome
+        {
+            self.calc_action("clear_entry", window, cx);
+            return true;
+        }
+        if matches!(key, "up" | "down")
+            && !m.control
+            && !m.platform
+            && !m.alt
+            && self.step_history(key == "up", window, cx)
+        {
+            return true;
+        }
+        let text = keystroke
+            .key_char
+            .as_deref()
+            .or_else(|| (key.len() == 1).then_some(key));
+        if text == Some("±")
+            && !m.control
+            && !m.platform
+            && !m.alt
+            && self.panel == Panel::Workspace
+            && self.page == Page::Calculator
+        {
+            self.calc_action("negate", window, cx);
+            return true;
         }
         if self.panel != Panel::Workspace
             || self.page != Page::Calculator
@@ -309,14 +472,10 @@ impl Calc {
             self.calculate(window, cx);
             return true;
         }
-        let text = keystroke
-            .key_char
-            .as_deref()
-            .or_else(|| (key.len() == 1).then_some(key));
         if text == Some("=") {
             let expression = self.expression.read(cx).value();
             let comparison = expression.trim_end().ends_with(['<', '>', '!', '=']);
-            let assignment = rustcalc::model::check_variable_name(expression.trim()).is_ok();
+            let assignment = calculator_rs::model::check_variable_name(expression.trim()).is_ok();
             if self.committed.is_some() || !(comparison || assignment) {
                 self.calculate(window, cx);
                 return true;

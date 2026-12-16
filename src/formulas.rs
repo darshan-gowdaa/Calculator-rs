@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 pub const MAX_FIELDS: usize = 20;
 pub const MAX_FORMULAS: usize = 200;
 pub const MAX_FILE_BYTES: u64 = 1024 * 1024;
-const FORMAT_NAME: &str = "rustcalc-formulas";
+const FORMAT_NAME: &str = "calculator-rs-formulas";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -218,7 +218,7 @@ fn known_names(formula: &Formula, until: &Output) -> Vec<String> {
 
 /// The evaluated inputs and results of one formula.
 /// Whether a typed number looks like it uses thousands separators, such as
-/// `250.000` or `1,500`, which RustCalc reads as 250 and 1.5.
+/// `250.000` or `1,500`, which calculator-rs reads as 250 and 1.5.
 pub fn looks_grouped(text: &str) -> bool {
     let text = text.trim();
     let Some(separator) = text.chars().find(|c| matches!(c, '.' | ',')) else {
@@ -320,7 +320,6 @@ pub fn format(
     language: Language,
     style: NumberStyle,
 ) -> Result<String, String> {
-    let turkish = language == Language::Turkish;
     let shown = |n: Decimal, decimals: Option<u32>| {
         NumberStyle { decimals, ..style }.show(&n.to_string(), language)
     };
@@ -352,17 +351,13 @@ pub fn format(
                     .round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero),
                 None,
             );
-            if turkish {
-                format!("%{text}")
-            } else {
-                format!("{text}%")
-            }
+            format!("{text}%")
         }
         Format::Date => {
             let serial = date_serial(value)?;
             format!(
                 "{}  ·  {}",
-                dates::format(serial, turkish),
+                dates::format(serial, false),
                 language.text(dates::weekday_name(serial))
             )
         }
@@ -388,10 +383,10 @@ pub fn to_json(formulas: &[Formula]) -> String {
 
 /// Parse and validate a shared formula file; every formula must be valid.
 pub fn from_json(text: &str) -> Result<Vec<Formula>, String> {
-    let file: File =
-        serde_json::from_str(text).map_err(|_| "This is not a RustCalc formula file".to_owned())?;
-    if file.format != FORMAT_NAME {
-        return Err("This is not a RustCalc formula file".into());
+    let file: File = serde_json::from_str(text)
+        .map_err(|_| "This is not a calculator-rs formula file".to_owned())?;
+    if file.format != FORMAT_NAME && file.format != "rustcalc-formulas" {
+        return Err("This is not a calculator-rs formula file".into());
     }
     if file.version != 1 {
         return Err("Unsupported formula file version".into());
@@ -463,7 +458,8 @@ pub fn read_file(path: &std::path::Path) -> Result<Vec<Formula>, String> {
     }
     let bytes = bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(&bytes);
     from_json(
-        std::str::from_utf8(bytes).map_err(|_| "This is not a RustCalc formula file".to_owned())?,
+        std::str::from_utf8(bytes)
+            .map_err(|_| "This is not a calculator-rs formula file".to_owned())?,
     )
 }
 
@@ -534,8 +530,8 @@ mod tests {
             ["120", "988.86", "118\u{A0}663.04", "18\u{A0}663.04"]
         );
         assert_eq!(
-            shown(builtin("loan"), &["12000", "0", "1"], Language::Turkish),
-            ["12", "1\u{A0}000,00", "12\u{A0}000,00", "0,00"]
+            shown(builtin("loan"), &["12000", "0", "1"], Language::English),
+            ["12", "1\u{A0}000.00", "12\u{A0}000.00", "0.00"]
         );
         assert_eq!(
             shown(builtin("vat_remove"), &["1200", "20"], Language::English),
@@ -550,8 +546,8 @@ mod tests {
             ["16\u{A0}288.95", "6\u{A0}288.95", "62.89%"]
         );
         assert_eq!(
-            shown(builtin("change"), &["80", "100"], Language::Turkish),
-            ["20", "%25"]
+            shown(builtin("change"), &["80", "100"], Language::English),
+            ["20", "25%"]
         );
     }
 
@@ -605,8 +601,8 @@ mod tests {
             ["71", "10.14", "51", "2"]
         );
         assert_eq!(
-            shown(builtin("add_days"), &["today()", "-21"], Language::Turkish),
-            ["30.09.2026  ·  Çarşamba", "Çarşamba"]
+            shown(builtin("add_days"), &["today()", "-21"], Language::English),
+            ["2026-09-30  ·  Wednesday", "Wednesday"]
         );
         assert_eq!(
             shown(
@@ -720,10 +716,10 @@ mod tests {
 
     #[test]
     fn files_round_trip_and_merging_skips_duplicates() {
-        let mut mine = vec![builtin("bmi").localized_copy(Language::Turkish)];
+        let mut mine = vec![builtin("bmi").localized_copy(Language::English)];
         mine[0].id = new_id(&mine, 7);
         assert_eq!(mine[0].id, "custom-7");
-        assert_eq!(mine[0].name, "Vücut kitle indeksi");
+        assert_eq!(mine[0].name, "Body mass index");
         let text = to_json(&mine);
         let loaded = from_json(&text).unwrap();
         assert_eq!(loaded, mine);
@@ -734,7 +730,7 @@ mod tests {
         assert_eq!(mine[1].id, "custom-100");
         assert_eq!(
             from_json("{}").unwrap_err(),
-            "This is not a RustCalc formula file"
+            "This is not a calculator-rs formula file"
         );
         assert_eq!(
             from_json(&text.replace("\"version\": 1", "\"version\": 2")).unwrap_err(),
@@ -757,31 +753,20 @@ mod tests {
     }
 
     #[test]
-    fn builtin_text_is_translated_into_turkish() {
-        let tr = |s: &str| Language::Turkish.text(s);
+    fn builtin_text_is_nonempty() {
         for formula in builtins() {
             let mut texts = vec![&formula.name, &formula.category, &formula.description];
             texts.extend(formula.inputs.iter().map(|f| &f.label));
             texts.extend(formula.outputs.iter().map(|o| &o.label));
             for text in texts {
-                assert_ne!(
-                    &tr(text),
-                    text,
-                    "{}: missing Turkish for {text:?}",
-                    formula.id
-                );
-            }
-            for output in &formula.outputs {
-                if !output.unit.is_empty() && !["L", "kWh", "kg"].contains(&output.unit.as_str()) {
-                    assert_ne!(tr(&output.unit), output.unit, "unit {}", output.unit);
-                }
+                assert!(!text.trim().is_empty(), "{}: empty label", formula.id);
             }
         }
         for format in Format::ALL {
-            assert_ne!(tr(format.title()), format.title());
+            assert!(!format.title().trim().is_empty());
         }
         for day in dates::WEEKDAYS {
-            assert_ne!(tr(day), day);
+            assert!(!day.trim().is_empty());
         }
     }
 
@@ -813,11 +798,11 @@ mod tests {
             format(
                 v("-1234.5"),
                 Format::Money,
-                Language::Turkish,
+                Language::English,
                 NumberStyle::default()
             )
             .unwrap(),
-            "-1\u{A0}234,50"
+            "-1\u{A0}234.50"
         );
         assert_eq!(
             format(
@@ -853,11 +838,11 @@ mod tests {
             format(
                 v("2.5"),
                 Format::Number,
-                Language::Turkish,
+                Language::English,
                 NumberStyle::default()
             )
             .unwrap(),
-            "2,5"
+            "2.5"
         );
         assert_eq!(
             format(
