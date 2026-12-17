@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="calculator-rs Tonal Blue header showcase">
+  <rect width="1200" height="320" rx="28" fill="#101418"/>
+  <rect x="1" y="1" width="1198" height="318" rx="27" fill="none" stroke="#2D353E" stroke-width="2"/>
+
+  <!-- Calm architectural framing block on the right (quiet, tonal blue container) -->
+  <rect x="756" y="28" width="416" height="264" rx="24" fill="#18222D" stroke="#293849" stroke-width="1.5"/>
+
+  <!-- Representative expression / result preview inside right card (exact Tonal Blue palette) -->
+  <rect x="780" y="52" width="368" height="128" rx="20" fill="#1F4975"/>
+  <text x="804" y="82" font-family="'Space Grotesk', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="600" fill="#D1E4FF">Expression</text>
+  <text x="804" y="114" font-family="'Space Grotesk', 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#E9F2FF">(2400 + 1800) * 1.2</text>
+  <text x="804" y="158" font-family="'Space Grotesk', 'Segoe UI', system-ui, sans-serif" font-size="34" font-weight="700" fill="#D1E4FF">5 040</text>
+
+  <!-- Scalloped M3 burst around Copy pill matching the live app -->
+  <g transform="translate(1056 88) scale(0.76)">
+    <path fill="#D1E4FF" fill-opacity="0.16" d="M50 3 C56 3 58 15 64 18 C70 20 79 11 84 16 C89 21 80 30 82 36 C85 42 97 44 97 50 C97 56 85 58 82 64 C80 70 89 79 84 84 C79 89 70 80 64 82 C58 85 56 97 50 97 C44 97 42 85 36 82 C30 80 21 89 16 84 C11 79 20 70 18 64 C15 58 3 56 3 50 C3 44 15 42 18 36 C20 30 11 21 16 16 C21 11 30 20 36 18 C42 15 44 3 50 3Z"/>
+  </g>
+  <rect x="1064" y="112" width="60" height="28" rx="14" fill="#18222D" stroke="#415266" stroke-width="1"/>
+  <text x="1094" y="130" text-anchor="middle" font-family="'Space Grotesk', 'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="500" fill="#E9F2FF">Copy</text>
+
+  <!-- Mini keypad row below preview -->
+  <rect x="780" y="196" width="84" height="36" rx="18" fill="#3B3B54"/>
+  <text x="822" y="219" text-anchor="middle" font-family="'Space Grotesk', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="500" fill="#E3E1F9">AC</text>
+  <rect x="874" y="196" width="84" height="36" rx="18" fill="#23282F"/>
+  <text x="916" y="219" text-anchor="middle" font-family="'Space Grotesk', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="500" fill="#E2E4E9">sqrt</text>
+  <rect x="968" y="196" width="84" height="36" rx="18" fill="#23282F"/>
+  <text x="1010" y="219" text-anchor="middle" font-family="'Space Grotesk', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="500" fill="#E2E4E9">ans</text>
+  <rect x="1062" y="196" width="86" height="36" rx="18" fill="#A0C9FF"/>
+  <text x="1105" y="220" text-anchor="middle" font-family="'Space Grotesk', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#00325A">=</text>
+
+  <!-- Material 3 Tonal Blue palette bar inside bottom of right card -->
+  <text x="780" y="266" font-family="'Space Grotesk', 'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="500" fill="#90A0B2">Tonal Blue #0078D4</text>
+  <circle cx="1040" cy="262" r="9" fill="#0078D4"/>
+  <circle cx="1066" cy="262" r="9" fill="#A0C9FF"/>
+  <circle cx="1092" cy="262" r="9" fill="#1F4975"/>
+  <circle cx="1118" cy="262" r="9" fill="#D1E4FF"/>
+  <circle cx="1144" cy="262" r="9" fill="#3B3B54"/>
+
+  <!-- Left brand column -->
+  <g transform="translate(48 56)">
+    <!-- Scalloped M3 badge + calculator glyph -->
+    <g transform="scale(0.64)">
+      <path fill="#1F4975" d="M50 3 C56 3 58 15 64 18 C70 20 79 11 84 16 C89 21 80 30 82 36 C85 42 97 44 97 50 C97 56 85 58 82 64 C80 70 89 79 84 84 C79 89 70 80 64 82 C58 85 56 97 50 97 C44 97 42 85 36 82 C30 80 21 89 16 84 C11 79 20 70 18 64 C15 58 3 56 3 50 C3 44 15 42 18 36 C20 30 11 21 16 16 C21 11 30 20 36 18 C42 15 44 3 50 3Z"/>
+      <g transform="translate(26 26) scale(2)" fill="none" stroke="#D1E4FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5" y="2.8" width="14" height="18.4" rx="3"/>
+        <path d="M8.5 7h7m-7 4h1m5 0h1m-7 4h1m5 0h1m-7 3h1m5 0h1"/>
+      </g>
+    </g>
+
+    <text x="84" y="30" font-family="'Space Grotesk', 'Segoe UI', system-ui, sans-serif" font-size="34" font-weight="600" fill="#F1F4F8">calculator-rs</text>
+    <text x="84" y="54" font-family="'Space Grotesk', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="500" fill="#A0C9FF">Material 3 Expressive · Tonal Blue</text>
+
+    <text x="0" y="114" font-family="'Space Grotesk', 'Segoe UI', system-ui, sans-serif" font-size="26" font-weight="500" fill="#E2E6EC">A fast, offline desktop calculator in Rust.</text>
+    <text x="0" y="148" font-family="'Space Grotesk', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="400" fill="#9AA6B4">Exact decimal math, live Math Notes, graphing, unit and currency</text>
+    <text x="0" y="172" font-family="'Space Grotesk', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="400" fill="#9AA6B4">conversion, programmer bit tools, and Windows calculator-key support.</text>
+
+    <!-- Quiet monospace metadata chips -->
+    <rect x="0" y="198" width="126" height="30" rx="15" fill="#18222D" stroke="#293849" stroke-width="1"/>
+    <text x="63" y="218" text-anchor="middle" font-family="'Space Grotesk', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="500" fill="#D1E4FF">GPUI Hardware UI</text>
+
+    <rect x="138" y="198" width="134" height="30" rx="15" fill="#18222D" stroke="#293849" stroke-width="1"/>
+    <text x="205" y="218" text-anchor="middle" font-family="'Space Grotesk', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="500" fill="#D1E4FF">28-Digit Decimals</text>
+
+    <rect x="284" y="198" width="166" height="30" rx="15" fill="#18222D" stroke="#293849" stroke-width="1"/>
+    <text x="367" y="218" text-anchor="middle" font-family="'Space Grotesk', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="500" fill="#D1E4FF">Windows · macOS · Linux</text>
+  </g>
+</svg>

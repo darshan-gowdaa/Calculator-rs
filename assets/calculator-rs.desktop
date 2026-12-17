@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=calculator-rs
+Comment=Desktop calculator
+Exec=calculator-rs
+Icon=calculator-rs
+Terminal=false
+Categories=Utility;Calculator;
+StartupWMClass=calculator-rs
