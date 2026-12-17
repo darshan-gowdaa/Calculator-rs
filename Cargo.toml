@@ -15,7 +15,7 @@ default-run = "calculator-rs"
 
 [dependencies]
 gpui = { version = "=0.2.2", features = ["runtime_shaders"] }
-gpui-component = "=0.5.1"
+gpui-component = "=0.13.0"
 directories = "6"
 ron = "0.12"
 rust_decimal = "1.40"
