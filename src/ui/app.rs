@@ -336,11 +336,8 @@ impl Calc {
         let formula_id = notebook.formula_selected.clone().unwrap_or_default();
         let demo_flag = has("--demo");
         let show_welcome = has("--welcome") || (!isolated && !notebook.welcome_seen);
-        let key_probe = if show_welcome || has("--settings") {
-            super::key_binding::probe()
-        } else {
-            Default::default()
-        };
+        let key_probe = Default::default();
+        let defer_key_probe = show_welcome || has("--settings");
         let notes = super::notes::Editor::new(&mut notebook, demo_flag);
         let mut app = Self {
             expression: Self::input(
@@ -423,7 +420,18 @@ impl Calc {
         };
         app.ensure_active_inputs(window, cx);
         app.update_palette(window, cx);
-        app.refresh_rates_on_launch(cx);
+        if defer_key_probe {
+            app.refresh_key_probe(cx);
+        }
+        if !app.isolated {
+            cx.spawn(async move |this, cx| {
+                cx.background_executor()
+                    .timer(Duration::from_millis(250))
+                    .await;
+                let _ = this.update(cx, |app, cx| app.refresh_rates_on_launch(cx));
+            })
+            .detach();
+        }
         app.focus_page(window, cx);
         cx.observe_window_appearance(window, |app, window, cx| {
             app.update_palette(window, cx);
@@ -894,13 +902,32 @@ impl Calc {
         self.panel = next;
         self.ensure_active_inputs(window, cx);
         if self.panel == Panel::Settings {
-            self.key_probe = super::key_binding::probe();
+            self.refresh_key_probe(cx);
         }
         if self.panel == Panel::Updates {
             self.fetch_author_avatar(cx);
         }
         self.shortcut_capture = None;
         self.focus_page(window, cx);
+    }
+
+    pub(super) fn refresh_key_probe(&self, cx: &mut Context<Self>) {
+        if self.isolated {
+            return;
+        }
+        let task = cx
+            .background_executor()
+            .spawn(async move { super::key_binding::probe() });
+        cx.spawn(async move |this, cx| {
+            let probe = task.await;
+            let _ = this.update(cx, |app, cx| {
+                if app.key_probe != probe {
+                    app.key_probe = probe;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     fn release_author_avatar(&mut self, cx: &mut App) {
@@ -921,11 +948,7 @@ impl Calc {
         let cache_bust = super::unix_now();
         let task = cx.background_executor().spawn(async move {
             let url = format!("https://github.com/darshan-gowdaa.png?size=256&_={cache_bust}");
-            let config = ureq::Agent::config_builder()
-                .https_only(true)
-                .timeout_global(Some(Duration::from_secs(10)))
-                .max_redirects(4)
-                .build();
+            let config = calculator_rs::updater::http_config(Duration::from_secs(10), 4);
             let mut body = Vec::new();
             let resp = ureq::Agent::new_with_config(config).get(&url).call().ok()?;
             std::io::Read::read_to_end(

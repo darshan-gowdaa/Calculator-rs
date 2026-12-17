@@ -99,6 +99,23 @@ pub struct UpdatePlan {
     pub manifest: Asset,
 }
 
+/// Shared HTTPS-only TLS configuration backed by OS certificate verification.
+pub fn tls_config() -> ureq::tls::TlsConfig {
+    ureq::tls::TlsConfig::builder()
+        .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+        .build()
+}
+
+/// Shared HTTPS-only HTTP client configuration for bounded outbound requests.
+pub fn http_config(timeout: Duration, max_redirects: u32) -> ureq::config::Config {
+    ureq::Agent::config_builder()
+        .https_only(true)
+        .tls_config(tls_config())
+        .timeout_global(Some(timeout))
+        .max_redirects(max_redirects)
+        .build()
+}
+
 /// Kept injectable so tests can exercise the complete validation and staging
 /// flow without network access or changing their own test executable.
 pub trait Fetch {
@@ -110,6 +127,7 @@ impl Fetch for GitHub {
         let agent = ureq::Agent::new_with_config(
             ureq::Agent::config_builder()
                 .https_only(true)
+                .tls_config(tls_config())
                 .timeout_global(Some(Duration::from_secs(90)))
                 .timeout_connect(Some(Duration::from_secs(15)))
                 .build(),
@@ -445,15 +463,6 @@ fn ensure_current_executable(exe: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Copy the running executable aside before an update replaces it. A failed
-/// copy does not block the update; it only means there is nothing to restore.
-fn keep_previous(exe: &Path) -> Result<(), String> {
-    // fs::copy keeps the execute permission on Unix.
-    std::fs::copy(exe, previous_path(exe))
-        .map(|_| ())
-        .map_err(|e| e.to_string())
-}
-
 /// Swap `exe` with the copy kept by the last update and return the restored
 /// version. The swapped-out executable becomes the new previous copy, so a
 /// rollback can itself be undone. Nothing changes if the copy cannot run.
@@ -554,14 +563,32 @@ pub fn install(plan: &UpdatePlan) -> Result<(), String> {
     let _guard = update_guard(&exe)?;
     ensure_current_executable(&exe)?;
     install_with(&GitHub, plan, |staged| {
-        let _ = keep_previous(&exe);
-        replace_running(staged)
+        let previous_bytes = std::fs::read(&exe).ok();
+        replace_running(staged)?;
+        if let Some(bytes) = previous_bytes {
+            let previous = previous_path(&exe);
+            let _ = crate::history::write_file(&previous, &bytes)
+                .and_then(|_| make_executable(&previous));
+        }
+        Ok(())
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn https_agent_configures_platform_verifier_without_panicking() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let accept = std::thread::spawn(move || {
+            let _stream = listener.accept();
+        });
+        let agent = ureq::Agent::new_with_config(http_config(Duration::from_secs(2), 0));
+        assert!(agent.get(&format!("https://{addr}/")).call().is_err());
+        let _ = accept.join();
+    }
 
     #[test]
     fn release_source_points_to_repository() {

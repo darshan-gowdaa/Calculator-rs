@@ -24,7 +24,8 @@ const WELCOME_SWATCHES: [u32; 8] = [
 
 impl Calc {
     pub fn open_welcome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.key_probe = super::key_binding::probe();
+        self.shortcut_capture = None;
+        self.refresh_key_probe(cx);
         self.show_welcome = true;
         self.welcome_revision = self.welcome_revision.wrapping_add(1);
         self.blob_step = 1;
@@ -406,6 +407,7 @@ impl Calc {
                         |app, window, cx| {
                             app.show_welcome = false;
                             app.notebook.welcome_seen = true;
+                            app.panel = Panel::Workspace;
                             app.open_panel(Panel::Settings, window, cx);
                             app.save();
                         },

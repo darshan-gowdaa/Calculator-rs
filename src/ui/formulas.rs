@@ -264,6 +264,14 @@ impl Calc {
                                             if prompt.await == Ok(0) {
                                                 let _ = this.update_in(cx, |app, window, cx| {
                                                     app.notebook.formulas.retain(|f| f.id != id);
+                                                    app.formula_values.remove(&id);
+                                                    if app
+                                                        .draft_form
+                                                        .as_ref()
+                                                        .is_some_and(|draft| draft.id == id)
+                                                    {
+                                                        app.draft_form = None;
+                                                    }
                                                     if let Some(first) =
                                                         formulas::builtins().first()
                                                     {

@@ -37,11 +37,17 @@
   <a href="https://github.com/darshan-gowdaa/Calculator-rs/releases/latest">
     <img src="https://shieldcn.dev/badge/Download-Latest%20Release-0078D4.svg?mode=dark&radius=999&font=geist&split=true&height=30&fontSize=13&labelColor=0F1722&labelTextColor=93C5FD&color=0078D4&valueColor=FFFFFF" alt="Download Latest Release"/>
   </a>
-  <a href="https://github.com/darshan-gowdaa/Calculator-rs/releases/latest/download/calculator-rs-v0.10.0-windows-x86_64-setup.exe">
+  <a href="https://github.com/darshan-gowdaa/Calculator-rs/releases/latest/download/calculator-rs-v0.1.0-windows-x86_64-setup.exe">
     <img src="https://shieldcn.dev/badge/Windows%20x64-Setup%20(.exe)-10B981.svg?mode=dark&radius=999&font=geist&split=true&height=30&fontSize=13&labelColor=18222D&labelTextColor=6EE7B7&color=10B981&valueColor=052E16" alt="Windows Setup Installer"/>
   </a>
-  <a href="https://github.com/darshan-gowdaa/Calculator-rs/releases/latest/download/calculator-rs-v0.10.0-windows-x86_64.zip">
+  <a href="https://github.com/darshan-gowdaa/Calculator-rs/releases/latest/download/calculator-rs-v0.1.0-windows-x86_64.zip">
     <img src="https://shieldcn.dev/badge/Windows%20x64-Portable%20(.zip)-8B5CF6.svg?mode=dark&radius=999&font=geist&split=true&height=30&fontSize=13&labelColor=18222D&labelTextColor=C4B5FD&color=8B5CF6&valueColor=FFFFFF" alt="Windows Portable ZIP"/>
+  </a>
+  <a href="https://github.com/darshan-gowdaa/Calculator-rs/releases/latest/download/calculator-rs-v0.1.0-macos-aarch64.tar.gz">
+    <img src="https://shieldcn.dev/badge/macOS-Apple%20Silicon%20%2F%20Intel-06B6D4.svg?mode=dark&radius=999&font=geist&split=true&height=30&fontSize=13&labelColor=18222D&labelTextColor=67E8F9&color=06B6D4&valueColor=083344" alt="macOS Archive"/>
+  </a>
+  <a href="https://github.com/darshan-gowdaa/Calculator-rs/releases/latest/download/calculator-rs-v0.1.0-linux-x86_64.tar.gz">
+    <img src="https://shieldcn.dev/badge/Linux-x64%20%2F%20ARM64-F59E0B.svg?mode=dark&radius=999&font=geist&split=true&height=30&fontSize=13&labelColor=18222D&labelTextColor=FDE68A&color=F59E0B&valueColor=18181B" alt="Linux Archive"/>
   </a>
   <a href="https://www.darshan-gowdaa.tech/">
     <img src="https://shieldcn.dev/badge/Website-darshan--gowdaa.tech-F43F5E.svg?mode=dark&radius=999&font=geist&split=true&height=30&fontSize=13&labelColor=18222D&labelTextColor=FDA4AF&color=F43F5E&valueColor=FFFFFF" alt="Developer Website"/>
@@ -142,7 +148,7 @@ Everything sits one click (`Ctrl+1` .. `Ctrl+8`) away without switching apps.
       <br/>
       <strong>Math Notes</strong>
       <br/>
-      <sub>Line-by-line evaluation, named variables, unit & currency mix, and live running Sum pill.</sub>
+      <sub>20%+ faster zero-alloc line evaluation, live named variables, inline mixed units & currency, and running Sum pill.</sub>
     </td>
     <td width="33%" align="center">
       <img src="docs/images/graph-light.png" alt="Graph Workspace" />
@@ -211,15 +217,15 @@ Everything sits one click (`Ctrl+1` .. `Ctrl+8`) away without switching apps.
 
 ## calculator-rs vs. Windows Calculator
 
-Measured side by side on the same Windows 11 x86_64 machine comparing **calculator-rs v0.10.0** (Rust + GPUI) against **Microsoft Windows Calculator (`11.2607.0.0`, X64)**.
+Measured side by side on the same Windows 11 x86_64 machine comparing **calculator-rs v0.1.0** (Rust + GPUI + `mimalloc`) against **Microsoft Windows Calculator (`11.2607.0.0`, X64)**.
 
 ### Features
 
-| Capability | calculator-rs v0.10.0 | Windows Calculator (`11.2607.0.0`) |
+| Capability | calculator-rs v0.1.0 | Windows Calculator (`11.2607.0.0`) |
 | --- | --- | --- |
 | Standard, Scientific, Programmer, Graphing, Date, Currency & 13 Unit Categories | Yes (all 8 workspaces) | Yes (all equivalent modes & converters) |
 | Exact Decimal Precision & Fraction Display | 28-digit fixed `Decimal` + mixed fractions (`= 1 2/3`) | Arbitrary/32+ digit float + decimal output only |
-| Interactive Math Notes (variables, inline mixed units & currency, running Sum) | Built in (`Ctrl+6`, multi-page notebook) | Not included |
+| Interactive Math Notes (variables, inline mixed units & currency, running Sum) | Built in (`Ctrl+6`, 20%+ lighter cached evaluation) | Not included |
 | Custom Reusable Formulas & Built-in Finance Templates | Built in (`Ctrl+5`, JSON import/export) | Not included |
 | Live Multi-Currency & All-Unit Comparison Table | Built in (scrollable ~30-currency list + live comparisons) | Single source-to-target conversion only |
 | Numpad / Keyboard On-Screen Key Animation | M3 Expressive shape morph & tonal flash on keypress | Standard focus/hover highlight only |
@@ -231,15 +237,15 @@ Measured side by side on the same Windows 11 x86_64 machine comparing **calculat
 
 ### Memory, Size & Startup Comparison
 
-Values reflect 3 consecutive launch passes measured at idle (~1.5s after window handle creation) on Windows 11 x86_64:
+Values reflect 3 consecutive launch passes measured at idle (~1.8s after window handle creation) on Windows 11 x86_64:
 
-| Metric | calculator-rs v0.10.0 | Windows Calculator (`11.2607.0.0`) | Notes |
+| Metric | calculator-rs v0.1.0 | Windows Calculator (`11.2607.0.0`) | Notes |
 | --- | --- | --- | --- |
-| **Installer / Package Size** | **6.3 MiB** (`6,609,356 B` setup) / **5.8 MiB** (`.zip`) | **18.2 MiB** (`19,065,228 B` Appx package) | Pre-installed Store Appx also relies on shared OS XAML/WinUI frameworks |
-| **Installed Binary Footprint** | **13.9 MiB** (`14,620,160 B` single `.exe`) | **18.2 MiB** Appx + system WinUI runtime | Smaller standalone footprint with zero OS framework dependencies |
-| **Warm Startup to Window** | **200 ms** (`200–202 ms` warm) | **216 ms** median | Measured via `MainWindowHandle` ready time |
-| **Working Set RAM (Idle)** | **~98.3 MiB** | **~112.2 MiB** | Lower total resident memory (`WorkingSet64`) for `calculator-rs` |
-| **Active Idle Threads** | **20 threads** | **27 threads** | Fewer background runtime threads in `calculator-rs` |
+| **Installer / Package Size** | **6.3 MiB** (`6,628,510 B` setup) / **5.9 MiB** (`.zip`) | **18.2 MiB** (`19,065,228 B` Appx package) | Pre-installed Store Appx also relies on shared OS XAML/WinUI frameworks |
+| **Installed Binary Footprint** | **14.0 MiB** (`14,672,384 B` single `.exe`) | **18.2 MiB** Appx + system WinUI runtime | Standalone LTO binary with zero OS framework dependencies |
+| **Cold / Warm Launch to Window** | **321 ms** cold / **193 ms** warm (`192–194 ms`) | **216 ms** median | Measured via `MainWindowHandle` ready time |
+| **Working Set RAM (Idle)** | **~97.5 MiB** (`101.9–102.5 MB`) | **~112.2 MiB** | `mimalloc` + deferred workspace inputs (`WorkingSet64`) |
+| **Active Idle Threads** | **21 threads** | **27 threads** | Fewer background runtime threads in `calculator-rs` |
 
 ---
 

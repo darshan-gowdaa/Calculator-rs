@@ -151,9 +151,7 @@ fn write_zip(dest: &Path, entries: &[(&str, &[u8])]) -> Result<(), String> {
         out.extend_from_slice(&entry.offset.to_le_bytes());
         out.extend_from_slice(&entry.name);
     }
-    let cd_size = u32::try_from(out.len())
-        .map_err(|_| "ZIP exceeds 4 GiB limit")?
-        - cd_offset;
+    let cd_size = u32::try_from(out.len()).map_err(|_| "ZIP exceeds 4 GiB limit")? - cd_offset;
     let count = u16::try_from(central.len()).map_err(|_| "Too many ZIP entries")?;
     out.extend_from_slice(&0x06054b50u32.to_le_bytes());
     out.extend_from_slice(&0u16.to_le_bytes());
@@ -174,11 +172,13 @@ fn write_tar_gz(dest: &Path, entries: &[(&str, &[u8], u32)]) -> Result<(), Strin
         let mut header = [0u8; 512];
         let name_bytes = path.as_bytes();
         if name_bytes.len() > 100 {
-            let split = name_bytes.len() - 100;
-            let (prefix, name) = name_bytes.split_at(split);
-            if prefix.len() > 155 {
-                return Err(format!("Tar path too long: {path}"));
-            }
+            let split = path
+                .match_indices('/')
+                .map(|(i, _)| i)
+                .find(|&i| i <= 155 && (name_bytes.len() - i - 1) <= 100)
+                .ok_or_else(|| format!("Tar path too long: {path}"))?;
+            let (prefix, rest) = name_bytes.split_at(split);
+            let name = &rest[1..];
             header[..name.len()].copy_from_slice(name);
             header[345..345 + prefix.len()].copy_from_slice(prefix);
         } else {
@@ -260,7 +260,11 @@ fn package_windows(
     let pe_off = u32::from_le_bytes(pe_off_bytes) as usize;
     let machine_bytes: [u8; 2] = pe_off
         .checked_add(4)
-        .and_then(|start| start.checked_add(2).and_then(|end| bin_bytes.get(start..end)))
+        .and_then(|start| {
+            start
+                .checked_add(2)
+                .and_then(|end| bin_bytes.get(start..end))
+        })
         .and_then(|s| s.try_into().ok())
         .ok_or("Truncated PE header")?;
     let machine = u16::from_le_bytes(machine_bytes);
@@ -532,5 +536,31 @@ fn main() -> ExitCode {
             eprintln!("{e}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tar_gz_splits_long_paths_on_directory_boundary() {
+        let dest =
+            std::env::temp_dir().join(format!("calc-tar-test-{}.tar.gz", std::process::id()));
+        let long_path = "calculator-rs-v0.1.0-macos-aarch64/calculator-rs.app/Contents/Resources/licenses/gpui-kit-material-color/material-color-utilities.txt";
+        assert!(long_path.len() > 100);
+        write_tar_gz(&dest, &[(long_path, b"license", 0o644)]).unwrap();
+        let gz = fs::read(&dest).unwrap();
+        let _ = fs::remove_file(&dest);
+        let mut decoder = flate2::read::GzDecoder::new(&gz[..]);
+        let mut tar = Vec::new();
+        std::io::Read::read_to_end(&mut decoder, &mut tar).unwrap();
+        let name = std::str::from_utf8(&tar[..100])
+            .unwrap()
+            .trim_end_matches('\0');
+        let prefix = std::str::from_utf8(&tar[345..500])
+            .unwrap()
+            .trim_end_matches('\0');
+        assert_eq!(format!("{prefix}/{name}"), long_path);
     }
 }

@@ -183,7 +183,9 @@ fn read_u16(buf: &mut &[u8]) -> Result<u16, String> {
 }
 
 fn read_u32(buf: &mut &[u8]) -> Result<u32, String> {
-    let (&head, rest) = buf.split_first_chunk::<4>().ok_or("Truncated bundle count")?;
+    let (&head, rest) = buf
+        .split_first_chunk::<4>()
+        .ok_or("Truncated bundle count")?;
     *buf = rest;
     Ok(u32::from_le_bytes(head))
 }
@@ -317,26 +319,59 @@ fn broadcast_env_change() {
     }
 }
 
+fn encode_reg_string(value: &str) -> Vec<u8> {
+    use std::os::windows::ffi::OsStrExt;
+    let mut bytes = Vec::with_capacity((value.len() + 1) * 2);
+    for w in std::ffi::OsStr::new(value).encode_wide().chain(Some(0)) {
+        bytes.extend_from_slice(&w.to_le_bytes());
+    }
+    bytes
+}
+
 fn update_user_path(bin_dir: &str, add: bool) -> io::Result<()> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let (env_key, _) = hkcu.create_subkey("Environment")?;
     let (owner, _) = hkcu.create_subkey(OWNERSHIP_KEY)?;
+    let previous_owned: Option<String> = owner.get_value("OwnedPath").ok();
+    let vtype = env_key
+        .get_raw_value("Path")
+        .map(|val| val.vtype)
+        .unwrap_or(winreg::enums::RegType::REG_EXPAND_SZ);
     let current: String = env_key.get_value("Path").unwrap_or_default();
     let mut parts: Vec<String> = current
         .split(';')
         .map(str::trim)
-        .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case(bin_dir))
+        .filter(|s| {
+            !s.is_empty()
+                && !s.eq_ignore_ascii_case(bin_dir)
+                && !previous_owned
+                    .as_deref()
+                    .is_some_and(|old| s.eq_ignore_ascii_case(old))
+        })
         .map(str::to_owned)
         .collect();
     if add {
         parts.push(bin_dir.to_owned());
-        env_key.set_value("Path", &parts.join(";"))?;
+        env_key.set_raw_value(
+            "Path",
+            &winreg::RegValue {
+                bytes: encode_reg_string(&parts.join(";")).into(),
+                vtype,
+            },
+        )?;
         owner.set_value("OwnedPath", &bin_dir)?;
         broadcast_env_change();
-    } else if let Ok(owned) = owner.get_value::<String, _>("OwnedPath")
-        && owned.eq_ignore_ascii_case(bin_dir)
+    } else if previous_owned
+        .as_deref()
+        .is_some_and(|owned| owned.eq_ignore_ascii_case(bin_dir))
     {
-        env_key.set_value("Path", &parts.join(";"))?;
+        env_key.set_raw_value(
+            "Path",
+            &winreg::RegValue {
+                bytes: encode_reg_string(&parts.join(";")).into(),
+                vtype,
+            },
+        )?;
         let _ = owner.delete_value("OwnedPath");
         broadcast_env_change();
     }
@@ -352,6 +387,9 @@ fn set_calculator_key(exe_path: &str, enable: bool) -> io::Result<()> {
     if enable {
         if let Some(cur) = current
             && !cur.eq_ignore_ascii_case(exe_path)
+            && !owned
+                .as_deref()
+                .is_some_and(|v| cur.eq_ignore_ascii_case(v))
         {
             owner.set_value("PreviousCalculatorKey", &cur)?;
         }
@@ -520,6 +558,15 @@ fn uninstall(opts: &Options) -> Result<(), String> {
     let exe_str = exe_path.to_string_lossy().into_owned();
     let bin_dir = install_dir.join("bin");
 
+    match fs::remove_file(&exe_path) {
+        Ok(()) => {}
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => {
+            return Err(format!(
+                "Close running calculator-rs windows before uninstalling ({e})."
+            ));
+        }
+    }
     let _ = set_calculator_key(&exe_str, false);
     let _ = update_user_path(&bin_dir.to_string_lossy(), false);
     if let Ok(gpu_prefs) = hkcu.open_subkey_with_flags(GPU_PREFS_KEY, KEY_WRITE) {
@@ -535,24 +582,11 @@ fn uninstall(opts: &Options) -> Result<(), String> {
     if let Ok(dk) = desktop_shortcut() {
         let _ = fs::remove_file(dk);
     }
-    let _ = fs::remove_file(&exe_path);
     let _ = fs::remove_file(bin_dir.join("calculator-rs.previous.exe"));
     let _ = fs::remove_file(bin_dir.join("calculator-rs.exe.update-lock"));
     let _ = fs::remove_dir(&bin_dir);
     let _ = fs::remove_file(install_dir.join("calculator-rs-LICENSE.txt"));
     let _ = fs::remove_dir_all(install_dir.join("licenses"));
-
-    // Schedule removal of uninstall.exe + empty install_dir after exit.
-    let cmd = format!(
-        "ping -n 2 127.0.0.1 >nul & del /f /q \"{}\" & rmdir \"{}\"",
-        install_dir.join("uninstall.exe").display(),
-        install_dir.display()
-    );
-    use std::os::windows::process::CommandExt;
-    let _ = Command::new("cmd")
-        .args(["/C", &cmd])
-        .creation_flags(0x0800_0000)
-        .spawn();
 
     if !opts.silent {
         msg_box(
@@ -561,6 +595,20 @@ fn uninstall(opts: &Options) -> Result<(), String> {
             MB_OK.0 | MB_ICONINFORMATION.0,
         );
     }
+
+    // Schedule removal of uninstall.exe + empty install_dir after this process exits.
+    let uninstall_path = install_dir.join("uninstall.exe");
+    let cmd = format!(
+        "for /L %i in (1,1,10) do @(del /f /q \"{}\" 2>nul & if not exist \"{}\" (rmdir \"{}\" 2>nul & exit) & ping -n 2 127.0.0.1 >nul)",
+        uninstall_path.display(),
+        uninstall_path.display(),
+        install_dir.display()
+    );
+    use std::os::windows::process::CommandExt;
+    let _ = Command::new("cmd")
+        .args(["/C", &cmd])
+        .creation_flags(0x0800_0000)
+        .spawn();
     Ok(())
 }
 

@@ -19,7 +19,14 @@ use std::{collections::BTreeMap, time::Duration};
 
 #[derive(Clone)]
 struct SheetCache {
-    key: (usize, String, String, u64),
+    key: (
+        usize,
+        String,
+        calculator_rs::engine::Angle,
+        calculator_rs::i18n::Language,
+        calculator_rs::numfmt::NumberStyle,
+        u64,
+    ),
     lines: std::rc::Rc<[Line]>,
     running_sum: Option<(String, String)>,
 }
@@ -117,10 +124,7 @@ fn line_height(book: &Notebook) -> Pixels {
 
 // One fixed-origin, bounded request. Neither amounts nor note contents leave the app.
 fn fetch_rates() -> Option<(String, Rates)> {
-    let config = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(12)))
-        .max_redirects(0)
-        .build();
+    let config = calculator_rs::updater::http_config(Duration::from_secs(12), 0);
     let json = ureq::Agent::new_with_config(config)
         .get("https://api.frankfurter.dev/v1/latest")
         .call()
@@ -234,12 +238,14 @@ impl Calc {
                     .flex_wrap()
                     .gap_2()
                     .when(count > 1, |r| {
+                        let tip = self.tr("Previous page");
                         r.child(
                             self.button("notes-prev", "←", false, cx, move |app, w, cx| {
                                 app.note_page(if index == 0 { count - 1 } else { index - 1 }, w, cx)
                             })
                             .rounded(super::m3::RADIUS_FULL)
-                            .debug_selector(|| "notes-prev".into()),
+                            .debug_selector(|| "notes-prev".into())
+                            .tooltip(move |w, cx| Tooltip::new(tip.clone()).build(w, cx)),
                         )
                     })
                     .child(div().text_sm().child(format!(
@@ -249,11 +255,13 @@ impl Calc {
                         count
                     )))
                     .when(count > 1, |r| {
+                        let tip = self.tr("Next page");
                         r.child(
                             self.button("notes-next", "→", false, cx, move |app, w, cx| {
                                 app.note_page((index + 1) % count, w, cx)
                             })
-                            .rounded(super::m3::RADIUS_FULL),
+                            .rounded(super::m3::RADIUS_FULL)
+                            .tooltip(move |w, cx| Tooltip::new(tip.clone()).build(w, cx)),
                         )
                     })
                     .child(
@@ -274,12 +282,13 @@ impl Calc {
             return div().into_any_element();
         };
         let text = pages.texts.get(index).map_or("", String::as_str);
-        let style_key = self.notebook.show("1234.5");
         let cached_matches = self.notes.sheet_cache.borrow().as_ref().is_some_and(|c| {
             c.key.0 == index
                 && c.key.1 == text
-                && c.key.2 == style_key
-                && c.key.3 == self.vars_revision
+                && c.key.2 == self.notebook.angle
+                && c.key.3 == self.notebook.language
+                && c.key.4 == self.notebook.numbers
+                && c.key.5 == self.vars_revision
         });
         let (results, running_sum) = if cached_matches {
             let guard = self.notes.sheet_cache.borrow();
@@ -290,9 +299,17 @@ impl Calc {
             let running_sum = {
                 let mut sum = Some(rust_decimal::Decimal::ZERO);
                 let mut count = 0usize;
+                let mut clean = String::with_capacity(32);
                 for line in &evaluated {
                     if let Line::Result(raw) = line {
-                        let clean = raw.replace(['\u{A0}', '≈', ' '], "").replace(',', ".");
+                        clean.clear();
+                        for ch in raw.chars() {
+                            match ch {
+                                '\u{A0}' | '≈' | ' ' => {}
+                                ',' => clean.push('.'),
+                                _ => clean.push(ch),
+                            }
+                        }
                         if let Ok(num) = clean.parse::<rust_decimal::Decimal>() {
                             sum = sum.and_then(|s| s.checked_add(num));
                             count += 1;
@@ -306,7 +323,14 @@ impl Calc {
             };
             let lines: std::rc::Rc<[Line]> = evaluated.into();
             *self.notes.sheet_cache.borrow_mut() = Some(SheetCache {
-                key: (index, text.to_owned(), style_key, self.vars_revision),
+                key: (
+                    index,
+                    text.to_owned(),
+                    self.notebook.angle,
+                    self.notebook.language,
+                    self.notebook.numbers,
+                    self.vars_revision,
+                ),
                 lines: std::rc::Rc::clone(&lines),
                 running_sum: running_sum.clone(),
             });
@@ -351,12 +375,13 @@ impl Calc {
             .font_family(mono)
             .when(self.narrow_layout, |c| c.text_sm())
             .children(results.iter().enumerate().map(|(i, result)| {
-                let (color, value) = match result {
-                    Line::Note => (p.muted, String::new()),
-                    Line::Result(value) => (p.accent, value.clone()),
-                    Line::Error(message) => (p.danger, message.clone()),
+                let (color, value): (_, gpui::SharedString) = match result {
+                    Line::Note => (p.muted, gpui::SharedString::new_static("")),
+                    Line::Result(value) => (p.accent, value.clone().into()),
+                    Line::Error(message) => (p.danger, message.clone().into()),
                 };
                 let wide = value.chars().count() > 16;
+                let tooltip_text = value.clone();
                 div()
                     .id(("note-answer", i))
                     .debug_selector(move || format!("note-answer-{i}"))
@@ -370,9 +395,9 @@ impl Calc {
                     .px_2()
                     .line_height(line)
                     .text_color(color)
-                    .child(value.clone())
-                    .when(!value.is_empty(), |d| {
-                        d.tooltip(move |w, cx| Tooltip::new(value.clone()).build(w, cx))
+                    .child(value)
+                    .when(!tooltip_text.is_empty(), |d| {
+                        d.tooltip(move |w, cx| Tooltip::new(tooltip_text.clone()).build(w, cx))
                     })
             }));
         // Let the sheet own vertical scrolling. The editor only scrolls horizontally;

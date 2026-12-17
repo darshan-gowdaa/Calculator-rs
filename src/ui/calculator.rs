@@ -206,6 +206,8 @@ impl Calc {
             "MC" => {
                 self.notebook.memory.clear();
                 self.notebook.memory_approximate = false;
+                self.vars_revision = self.vars_revision.wrapping_add(1);
+                self.schedule_save(cx);
                 self.focus_expression(window, cx);
             }
             "MR" => self.insert("mem", window, cx),
@@ -214,8 +216,13 @@ impl Calc {
                     if action == "MS" {
                         self.notebook.memory = value.exact_text();
                         self.notebook.memory_approximate = value.approximate;
+                        self.vars_revision = self.vars_revision.wrapping_add(1);
+                        self.schedule_save(cx);
                     } else if let Err(error) = self.notebook.memory_add(value, action == "M−") {
                         self.notice = Some(error);
+                    } else {
+                        self.vars_revision = self.vars_revision.wrapping_add(1);
+                        self.schedule_save(cx);
                     }
                 }
                 self.focus_expression(window, cx);
@@ -625,6 +632,7 @@ impl Calc {
                                             cx,
                                             move |app, window, cx| {
                                                 app.notebook.angle = angle;
+                                                app.schedule_save(cx);
                                                 app.focus_expression(window, cx);
                                             },
                                         )
@@ -731,21 +739,59 @@ impl Calc {
                                         cx,
                                         move |app, window, cx| {
                                             app.notebook.scientific = mode;
+                                            app.schedule_save(cx);
                                             app.focus_expression(window, cx);
                                         },
                                     )
                                     .when(narrow, |b| b.text_xs().px_2().py_1())
                                 },
                             ))
-                            .child(
-                                self.button("clear-entry", "CE", false, cx, |app, window, cx| {
-                                    app.calc_action("clear_entry", window, cx)
-                                })
-                                .debug_selector(|| "clear_entry".into())
-                                .min_w(px(32.))
-                                .min_h(px(32.))
-                                .when(narrow, |b| b.text_xs().px_2().py_1()),
-                            )
+                            .child({
+                                let clear_btn = self
+                                    .button("clear-entry", "CE", false, cx, |app, window, cx| {
+                                        app.calc_action("clear_entry", window, cx)
+                                    })
+                                    .debug_selector(|| "clear_entry".into())
+                                    .min_w(px(32.))
+                                    .min_h(px(32.))
+                                    .when(narrow, |b| b.text_xs().px_2().py_1());
+                                if let Some((_, seq)) =
+                                    self.key_flash.filter(|(a, _)| *a == "clear_entry")
+                                {
+                                    let reduced_motion = self.reduced_motion;
+                                    let border = if p.high_contrast { p.line } else { p.key };
+                                    clear_btn
+                                        .with_animation(
+                                            ("clear-entry-press", seq),
+                                            Animation::new(std::time::Duration::from_millis(
+                                                if reduced_motion { 95 } else { 220 },
+                                            )),
+                                            move |el, t| {
+                                                let k = if reduced_motion {
+                                                    1. - t
+                                                } else {
+                                                    (1. - super::m3::FAST_EFFECTS.position(t))
+                                                        .max(0.)
+                                                };
+                                                let mix = |a: f32, b: f32| a + (b - a) * k;
+                                                let flash_bg =
+                                                    super::m3::layer(p.key, p.accent, 0.36 * k);
+                                                let flash_border = Rgba {
+                                                    r: mix(border.r, p.accent.r),
+                                                    g: mix(border.g, p.accent.g),
+                                                    b: mix(border.b, p.accent.b),
+                                                    a: mix(border.a, p.accent.a),
+                                                };
+                                                el.bg(flash_bg)
+                                                    .border_color(flash_border)
+                                                    .rounded(px(mix(20., 12.)))
+                                            },
+                                        )
+                                        .into_any_element()
+                                } else {
+                                    clear_btn.into_any_element()
+                                }
+                            })
                             .when(self.notebook.scientific, |r| {
                                 r.child(
                                     self.button(
@@ -826,17 +872,23 @@ impl Calc {
                             .text_xs()
                             .rounded(super::m3::RADIUS_FULL),
                         )
-                        .child(
+                        .child({
+                            let tip = self.tr("Clear memory");
                             self.button("memory-clear", "×", false, cx, |app, window, cx| {
                                 app.notebook.memory.clear();
                                 app.notebook.memory_approximate = false;
+                                app.vars_revision = app.vars_revision.wrapping_add(1);
+                                app.schedule_save(cx);
                                 app.notice = Some(app.tr("Memory cleared"));
                                 app.focus_expression(window, cx);
                             })
                             .flex_shrink_0()
                             .text_xs()
-                            .rounded(super::m3::RADIUS_FULL),
-                        ),
+                            .rounded(super::m3::RADIUS_FULL)
+                            .tooltip(move |w, cx| {
+                                gpui_component::tooltip::Tooltip::new(tip.clone()).build(w, cx)
+                            })
+                        }),
                 )
             })
             .when(!self.notebook.variables.is_empty(), |c| {
@@ -865,7 +917,8 @@ impl Calc {
                                     .min_w_0()
                                     .overflow_hidden(),
                                 )
-                                .child(
+                                .child({
+                                    let tip = self.tr("Remove variable");
                                     self.button(
                                         SharedString::from(format!("remove-var-{name}")),
                                         "×",
@@ -873,11 +926,17 @@ impl Calc {
                                         cx,
                                         move |app, window, cx| {
                                             app.notebook.variables.remove(&remove);
+                                            app.vars_revision = app.vars_revision.wrapping_add(1);
+                                            app.schedule_save(cx);
                                             app.focus_expression(window, cx);
                                         },
                                     )
-                                    .flex_shrink_0(),
-                                )
+                                    .flex_shrink_0()
+                                    .tooltip(move |w, cx| {
+                                        gpui_component::tooltip::Tooltip::new(tip.clone())
+                                            .build(w, cx)
+                                    })
+                                })
                         })),
                 )
             })
@@ -965,11 +1024,12 @@ impl Calc {
                                             self.tr(if entry.pinned { "Unpin" } else { "Pin" }),
                                             entry.pinned,
                                             cx,
-                                            move |app, _, _| {
+                                            move |app, _, cx| {
                                                 if let Some(entry) =
                                                     app.notebook.entries.get_mut(index)
                                                 {
                                                     entry.pinned = !entry.pinned;
+                                                    app.schedule_save(cx);
                                                 }
                                             },
                                         )
@@ -994,22 +1054,30 @@ impl Calc {
                                         .px_1()
                                         .py_1(),
                                     )
-                                    .child(
+                                    .child({
+                                        let tip = self.tr("Delete entry");
                                         self.button(
                                             ("delete-entry", index),
                                             "×",
                                             false,
                                             cx,
-                                            move |app, _, _| {
+                                            move |app, _, cx| {
                                                 app.history_cursor = None;
                                                 app.history_draft = None;
                                                 app.notebook.delete_history(index);
+                                                app.schedule_save(cx);
                                             },
                                         )
                                         .text_xs()
                                         .px_1()
-                                        .py_1(),
-                                    ),
+                                        .py_1()
+                                        .tooltip(
+                                            move |w, cx| {
+                                                gpui_component::tooltip::Tooltip::new(tip.clone())
+                                                    .build(w, cx)
+                                            },
+                                        )
+                                    }),
                             ),
                     )
                     .child(
@@ -1064,13 +1132,21 @@ impl Calc {
                     )
                     .when(self.notebook.can_undo_history(), |r| {
                         r.child(
-                            self.button("undo-history", self.tr("Undo"), false, cx, |app, _, _| {
-                                app.history_cursor = None;
-                                app.history_draft = None;
-                                if let Err(error) = app.notebook.undo_history() {
-                                    app.notice = Some(error);
-                                }
-                            })
+                            self.button(
+                                "undo-history",
+                                self.tr("Undo"),
+                                false,
+                                cx,
+                                |app, _, cx| {
+                                    app.history_cursor = None;
+                                    app.history_draft = None;
+                                    if let Err(error) = app.notebook.undo_history() {
+                                        app.notice = Some(error);
+                                    } else {
+                                        app.schedule_save(cx);
+                                    }
+                                },
+                            )
                             .text_xs()
                             .px_2(),
                         )
@@ -1134,12 +1210,13 @@ impl Calc {
                                     self.tr("Import"),
                                     true,
                                     cx,
-                                    |app, _, _| {
+                                    |app, _, cx| {
                                         if let Some(entries) = app.pending_history.take() {
                                             app.history_cursor = None;
                                             app.history_draft = None;
                                             match app.notebook.import_history(&entries) {
                                                 Ok(count) => {
+                                                    app.schedule_save(cx);
                                                     app.notice = Some(format!(
                                                         "{} · {count}",
                                                         app.tr("History imported")

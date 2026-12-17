@@ -1,6 +1,6 @@
 [package]
 name = "calculator-rs-setup"
-version = "0.10.0"
+version = "0.1.0"
 edition = "2024"
 license = "MIT"
 authors = ["Darshan Gowda G S"]

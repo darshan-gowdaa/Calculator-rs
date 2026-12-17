@@ -2,10 +2,11 @@
 
 All notable changes to **calculator-rs** are documented here.
 
-## v0.10.0
+## v0.1.0
 
 ### Highlights
 - **Material 3 Expressive Tonal Blue UI**: Complete interface redesign built on GPUI with Material 3 color roles (`Tonal`, `Neutral`, and `Expressive`), dark/light/system/high-contrast modes, dynamic seed color extraction from custom images or Windows desktop wallpaper, and live window/taskbar icon recoloring.
+- **Fast Startup & Low Footprint (`mimalloc`)**: Uses `mimalloc` global allocation, lazy workspace input entities, async HID probe, memoized formula/graph/notes evaluation, and fat LTO with size-optimized dependency compilation.
 - **Responsive Compact & Expanded Windows**: Scales smoothly between a compact keypad view (`420 x 650`) and a full desktop workspace with inline history (`1200 x 810`), with smooth M3 motion that respects Windows reduced-motion settings.
 - **All Eight Workspaces**:
   - **Standard & Scientific Calculator** with 28-digit exact `Decimal` precision, simplified fraction readouts, `2nd` layer functions, memory pills, and live keyboard/numpad key morph feedback.

@@ -58,7 +58,7 @@ pub(super) fn desktop_wallpaper() -> Result<std::path::PathBuf, String> {
 }
 
 #[cfg(windows)]
-pub(super) fn choose_color(seed: u32) -> Option<u32> {
+pub(super) fn choose_color(seed: u32, owner: isize) -> Option<u32> {
     use windows_sys::Win32::UI::Controls::Dialogs::{
         CC_FULLOPEN, CC_RGBINIT, CHOOSECOLORW, ChooseColorW,
     };
@@ -66,6 +66,7 @@ pub(super) fn choose_color(seed: u32) -> Option<u32> {
     let bgr = ((seed & 0xff) << 16) | (seed & 0xff00) | ((seed >> 16) & 0xff);
     let mut dialog = CHOOSECOLORW {
         lStructSize: std::mem::size_of::<CHOOSECOLORW>() as u32,
+        hwndOwner: owner as _,
         rgbResult: bgr,
         lpCustColors: custom.as_mut_ptr(),
         Flags: CC_RGBINIT | CC_FULLOPEN,

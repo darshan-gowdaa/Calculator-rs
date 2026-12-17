@@ -309,11 +309,15 @@ impl Calc {
                                         let content = if self.narrow_layout {
                                             column()
                                                 .w_full()
+                                                .min_w_0()
                                                 .items_start()
                                                 .gap_1()
                                                 .child(div().text_sm().child(currency_label(code)))
                                                 .child(
                                                     div()
+                                                        .w_full()
+                                                        .min_w_0()
+                                                        .overflow_hidden()
                                                         .font_weight(FontWeight::MEDIUM)
                                                         .text_color(if selected {
                                                             p.selected_text
@@ -326,6 +330,7 @@ impl Calc {
                                         } else {
                                             row()
                                                 .w_full()
+                                                .min_w_0()
                                                 .justify_between()
                                                 .gap_2()
                                                 .child(
@@ -336,7 +341,9 @@ impl Calc {
                                                 )
                                                 .child(
                                                     div()
-                                                        .flex_shrink_0()
+                                                        .flex_shrink()
+                                                        .min_w_0()
+                                                        .overflow_hidden()
                                                         .text_color(if selected {
                                                             p.selected_text
                                                         } else {
@@ -352,12 +359,15 @@ impl Calc {
                                                 content,
                                                 selected,
                                                 cx,
-                                                move |app, _, _| {
+                                                move |app, _, cx| {
                                                     app.currency[1].clone_from(&pick);
                                                     app.unit_menu = None;
+                                                    let _ = cx;
                                                 },
                                             )
                                             .w_full()
+                                            .min_w_0()
+                                            .overflow_hidden()
                                             .px_3()
                                             .py_2(),
                                             super::m3::list_corners(i, total_codes),
@@ -592,10 +602,11 @@ impl Calc {
                             self.tr(category.name),
                             self.converter[0] == i,
                             cx,
-                            move |app, _, _| {
+                            move |app, _, cx| {
                                 app.converter = [i, 0, 1];
                                 app.notebook.converter = Some(app.converter);
                                 app.unit_menu = None;
+                                app.schedule_save(cx);
                             },
                         )
                     })),
@@ -624,9 +635,10 @@ impl Calc {
                                         .child(self.tr("Swap")),
                                     true,
                                     cx,
-                                    |app, _, _| {
+                                    |app, _, cx| {
                                         app.converter.swap(1, 2);
                                         app.notebook.converter = Some(app.converter);
+                                        app.schedule_save(cx);
                                     },
                                 )
                                 .rounded(super::m3::RADIUS_FULL)
@@ -696,11 +708,15 @@ impl Calc {
                                     let content = if self.narrow_layout {
                                         column()
                                             .w_full()
+                                            .min_w_0()
                                             .items_start()
                                             .gap_1()
                                             .child(div().text_sm().child(self.tr(unit.name)))
                                             .child(
                                                 div()
+                                                    .w_full()
+                                                    .min_w_0()
+                                                    .overflow_hidden()
                                                     .font_weight(FontWeight::MEDIUM)
                                                     .text_color(if selected {
                                                         p.selected_text
@@ -713,6 +729,7 @@ impl Calc {
                                     } else {
                                         row()
                                             .w_full()
+                                            .min_w_0()
                                             .justify_between()
                                             .gap_2()
                                             .child(
@@ -723,7 +740,9 @@ impl Calc {
                                             )
                                             .child(
                                                 div()
-                                                    .flex_shrink_0()
+                                                    .flex_shrink()
+                                                    .min_w_0()
+                                                    .overflow_hidden()
                                                     .text_color(if selected {
                                                         p.selected_text
                                                     } else {
@@ -739,13 +758,16 @@ impl Calc {
                                             content,
                                             selected,
                                             cx,
-                                            move |app, _, _| {
+                                            move |app, _, cx| {
                                                 app.converter[2] = i;
                                                 app.notebook.converter = Some(app.converter);
                                                 app.unit_menu = None;
+                                                app.schedule_save(cx);
                                             },
                                         )
                                         .w_full()
+                                        .min_w_0()
+                                        .overflow_hidden()
                                         .px_3()
                                         .py_2(),
                                         super::m3::list_corners(i, len),
@@ -848,10 +870,11 @@ impl Calc {
                                     }),
                                 selected,
                                 cx,
-                                move |app, _, _| {
+                                move |app, _, cx| {
                                     app.converter[side] = i;
                                     app.notebook.converter = Some(app.converter);
                                     app.unit_menu = None;
+                                    app.schedule_save(cx);
                                 },
                             )
                             .w_full()
@@ -1163,8 +1186,10 @@ impl Calc {
             .into_any_element()
     }
 
-    fn set_word(&mut self, bits: u32, signed: bool, window: &mut Window, cx: &mut App) {
-        let (Some(integer_input), Some(operand_input)) = (&self.integer, &self.operand) else {
+    fn set_word(&mut self, bits: u32, signed: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(integer_input), Some(operand_input)) =
+            (self.integer.clone(), self.operand.clone())
+        else {
             return;
         };
         let old = self.word.parse(&integer_input.read(cx).value(), self.radix);
@@ -1172,9 +1197,10 @@ impl Calc {
         self.word = programmer::Word { bits, signed };
         self.notebook.programmer_bits = Some(bits);
         self.notebook.programmer_signed = signed;
+        self.schedule_save(cx);
         if let Ok(pattern) = old {
             Self::set(
-                integer_input,
+                &integer_input,
                 self.word.format(pattern & self.word.mask(), self.radix),
                 window,
                 cx,
@@ -1182,7 +1208,7 @@ impl Calc {
         }
         if let Ok(pattern) = operand {
             Self::set(
-                operand_input,
+                &operand_input,
                 self.word.format(pattern & self.word.mask(), self.radix),
                 window,
                 cx,

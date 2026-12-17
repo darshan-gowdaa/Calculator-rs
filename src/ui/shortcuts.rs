@@ -235,7 +235,9 @@ impl Calc {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(command) = self.shortcut_capture {
+        if let Some(command) = self.shortcut_capture
+            && !self.show_welcome
+        {
             assign(&mut self.notebook.shortcuts, command, None);
             self.shortcut_capture = None;
             self.save();
@@ -321,7 +323,9 @@ impl Calc {
             return true;
         }
         let name = key_name(keystroke);
-        if let Some(command) = self.shortcut_capture {
+        if let Some(command) = self.shortcut_capture
+            && !self.show_welcome
+        {
             if key == "escape" {
                 self.shortcut_capture = None;
             } else if key == "delete" && m == gpui::Modifiers::default() {
@@ -394,6 +398,7 @@ impl Calc {
             }
         }
         if self.panel == Panel::Workspace
+            && !self.show_welcome
             && self.page == Page::Graph
             && self.focus.is_focused(window)
             && !m.control
@@ -476,7 +481,11 @@ impl Calc {
             self.calc_action("negate", window, cx);
             return true;
         }
-        if self.panel != Panel::Workspace || self.page != Page::Calculator || search_focused {
+        if self.panel != Panel::Workspace
+            || self.page != Page::Calculator
+            || self.show_welcome
+            || search_focused
+        {
             return false;
         }
         let editor = self.expression.read(cx).focus_handle(cx).is_focused(window);

@@ -111,21 +111,24 @@ fn looks_like_math(expr: &str) -> bool {
 }
 
 fn conversion(expr: &str) -> Option<(&str, &str, &str)> {
-    let lower = expr.to_ascii_lowercase();
-    let (left, right) = lower.rsplit_once(" to ")?;
-    let right_offset = expr.len() - right.len();
-    let leading_ws = right.len() - right.trim_start().len();
-    let to_trimmed = right.trim();
-    let left = left.trim_end();
+    // Skip allocation when no unit/currency separator appears in the expression.
+    let at = expr
+        .as_bytes()
+        .windows(4)
+        .rposition(|w| w.eq_ignore_ascii_case(b" to "))?;
+    let left = expr[..at].trim_end();
+    let right = expr[at + 4..].trim();
+    if right.is_empty() {
+        return None;
+    }
     let from = ["imp gal", "fl oz"]
         .into_iter()
-        .find(|unit| left.ends_with(unit))
+        .find(|unit| {
+            left.len() >= unit.len() && left[left.len() - unit.len()..].eq_ignore_ascii_case(unit)
+        })
         .or_else(|| left.split_whitespace().next_back())?;
-    let amount = expr.get(..left.strip_suffix(from)?.len())?.trim_end();
-    let from = expr.get(amount.len()..left.len())?.trim();
-    let to_start = right_offset + leading_ws;
-    let to = expr.get(to_start..to_start + to_trimmed.len())?;
-    (!amount.is_empty() && !to.is_empty()).then_some((amount, from, to))
+    let amount = left[..left.len() - from.len()].trim_end();
+    (!amount.is_empty()).then_some((amount, from, right))
 }
 
 fn convert(

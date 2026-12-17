@@ -225,6 +225,8 @@ impl Calc {
                                     div()
                                         .w(rems(8.5))
                                         .bg(p.key)
+                                        .border_1()
+                                        .border_color(if p.high_contrast { p.line } else { p.key })
                                         .rounded(m3::RADIUS_FULL)
                                         .px_2()
                                         .child(self.field(color_input)),
@@ -286,25 +288,9 @@ impl Calc {
             .child(
                 self.settings_tile(3, 4)
                     .child(
-                        row()
-                            .justify_between()
-                            .gap_2()
-                            .flex_wrap()
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(self.tr("Text size")),
-                            )
-                            .child(
-                                self.button(
-                                    "open-welcome",
-                                    self.tr("Show welcome screen"),
-                                    false,
-                                    cx,
-                                    |app, window, cx| app.open_welcome(window, cx),
-                                )
-                                .text_xs(),
-                            ),
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(self.tr("Text size")),
                     )
                     .child(row().gap(px(3.)).flex_wrap().children(
                         ZOOM_STEPS.into_iter().enumerate().map(|(i, zoom)| {
@@ -618,24 +604,26 @@ impl Calc {
                                         )
                                         .text_xs(),
                                     )
-                                    .child(
-                                        self.button(
-                                            "restore-calculator-key",
-                                            self.tr("Restore previous app"),
-                                            false,
-                                            cx,
-                                            |app, _, _| match super::key_binding::set(false) {
-                                                Ok(()) => {
-                                                    app.key_probe = super::key_binding::probe();
-                                                    app.notice = Some(app.tr(
+                                    .when(self.key_probe.can_restore, |r| {
+                                        r.child(
+                                            self.button(
+                                                "restore-calculator-key",
+                                                self.tr("Restore previous app"),
+                                                false,
+                                                cx,
+                                                |app, _, _| match super::key_binding::set(false) {
+                                                    Ok(()) => {
+                                                        app.key_probe = super::key_binding::probe();
+                                                        app.notice = Some(app.tr(
                                                     "Previous calculator key assignment restored.",
                                                 ));
-                                                }
-                                                Err(error) => app.notice = Some(error),
-                                            },
+                                                    }
+                                                    Err(error) => app.notice = Some(error),
+                                                },
+                                            )
+                                            .text_xs(),
                                         )
-                                        .text_xs(),
-                                    ),
+                                    }),
                             ),
                     )
             })
@@ -725,14 +713,23 @@ impl Calc {
     fn choose_color(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         #[cfg(windows)]
         {
+            use raw_window_handle::{HasWindowHandle, RawWindowHandle};
             if self.file_busy {
                 return;
             }
             self.file_busy = true;
             let seed = self.notebook.color_seed.unwrap_or(DEFAULT_SEED);
+            let owner = window
+                .window_handle()
+                .ok()
+                .and_then(|handle| match handle.as_raw() {
+                    RawWindowHandle::Win32(handle) => Some(handle.hwnd.get()),
+                    _ => None,
+                })
+                .unwrap_or(0);
             let task = cx
                 .background_executor()
-                .spawn(async move { super::colors::choose_color(seed) });
+                .spawn(async move { super::colors::choose_color(seed, owner) });
             cx.spawn_in(window, async move |this, cx| {
                 let result = task.await;
                 let _ = this.update_in(cx, |app, window, cx| {
@@ -1006,9 +1003,11 @@ impl Calc {
             .size(px(112.))
             .flex_shrink_0()
             .on_click(cx.listener(|app, _, _, cx| {
-                app.fetch_author_avatar(cx);
-                app.notice = Some(app.tr("Refreshing profile photo…"));
-                cx.notify();
+                if !app.isolated && !app.avatar_fetching {
+                    app.fetch_author_avatar(cx);
+                    app.notice = Some(app.tr("Refreshing profile photo…"));
+                    cx.notify();
+                }
             }))
             .child(if animate {
                 div()

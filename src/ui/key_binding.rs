@@ -49,19 +49,34 @@ mod platform {
         let (key, _) = root.create_subkey(key_path)?;
         let (owner, _) = root.create_subkey(owner_path)?;
         let current = read(&key, "ShellExecute")?;
+        let current_assoc = read(&key, "Association")?;
         let owned = read(&owner, "CalculatorKeyOwned")?;
         if enable {
             if current
                 .as_deref()
                 .is_some_and(|value| same_path(value, exe))
                 && owned.as_deref().is_some_and(|value| same_path(value, exe))
+                && current_assoc.is_none()
             {
                 return Ok(());
             }
-            if let Some(value) = current {
-                owner.set_value("PreviousCalculatorKey", &value)?;
-            } else if read(&owner, "PreviousCalculatorKey")?.is_some() {
-                owner.delete_value("PreviousCalculatorKey")?;
+            if !owned
+                .as_deref()
+                .is_some_and(|v| current.as_deref().is_some_and(|c| same_path(c, v)))
+            {
+                if let Some(value) = current {
+                    owner.set_value("PreviousCalculatorKey", &value)?;
+                } else if read(&owner, "PreviousCalculatorKey")?.is_some() {
+                    owner.delete_value("PreviousCalculatorKey")?;
+                }
+                if let Some(assoc) = current_assoc {
+                    owner.set_value("PreviousCalculatorKeyAssociation", &assoc)?;
+                } else if read(&owner, "PreviousCalculatorKeyAssociation")?.is_some() {
+                    owner.delete_value("PreviousCalculatorKeyAssociation")?;
+                }
+            }
+            if read(&key, "Association")?.is_some() {
+                key.delete_value("Association")?;
             }
             owner.set_value("CalculatorKeyOwned", &exe)?;
             key.set_value("ShellExecute", &exe)?;
@@ -85,6 +100,17 @@ mod platform {
             }
             if read(&owner, "PreviousCalculatorKey")?.is_some() {
                 owner.delete_value("PreviousCalculatorKey")?;
+            }
+            match read(&owner, "PreviousCalculatorKeyAssociation")? {
+                Some(previous) => {
+                    key.set_value("Association", &previous)?;
+                    owner.delete_value("PreviousCalculatorKeyAssociation")?;
+                }
+                None => {
+                    if read(&key, "Association")?.is_some() {
+                        key.delete_value("Association")?;
+                    }
+                }
             }
             owner.delete_value("CalculatorKeyOwned")?;
         }
@@ -295,6 +321,15 @@ mod platform {
             assert_eq!(
                 read(&key, "ShellExecute").unwrap().as_deref(),
                 Some("other.exe")
+            );
+            key.delete_value("ShellExecute").unwrap();
+            key.set_value("Association", &"calc.exe").unwrap();
+            change(&sandbox, "key", "owner2", "new.exe", true).unwrap();
+            assert!(read(&key, "Association").unwrap().is_none());
+            change(&sandbox, "key", "owner2", "new.exe", false).unwrap();
+            assert_eq!(
+                read(&key, "Association").unwrap().as_deref(),
+                Some("calc.exe")
             );
             drop(key);
             drop(sandbox);

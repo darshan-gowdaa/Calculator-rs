@@ -2,6 +2,9 @@
 
 mod ui;
 use std::sync::atomic::{AtomicBool, Ordering};
+
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 static RESTART: AtomicBool = AtomicBool::new(false);
 static SCREENSHOT_FAILED: AtomicBool = AtomicBool::new(false);
 

@@ -1,6 +1,6 @@
 [package]
 name = "calculator-rs"
-version = "0.10.0"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.98"
 description = "A thoughtful, offline desktop calculator built in Rust"
@@ -28,6 +28,7 @@ tempfile = "3"
 rfd = "0.18.0"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "ico"] }
 gpui-kit-material-color = { version = "0.1.1", default-features = false, features = ["dynamic"] }
+mimalloc = { version = "0.1", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
 # GPUI 0.2.2 brings in xattr 0.2, which still uses Linux's old ENOATTR alias.
