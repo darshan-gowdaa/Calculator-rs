@@ -163,7 +163,8 @@ fn key_name(keystroke: &Keystroke) -> String {
     if m.shift && key != "Plus" {
         prefix.push_str("Shift+");
     }
-    prefix + &key
+    prefix.push_str(&key);
+    prefix
 }
 
 impl Calc {

@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "calculator-rs-packager"
-version = "0.10.0"
+version = "0.1.0"
 dependencies = [
  "flate2",
  "sha2",

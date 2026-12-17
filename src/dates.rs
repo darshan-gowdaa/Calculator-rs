@@ -11,8 +11,8 @@ fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
     let year = if month <= 2 { year - 1 } else { year };
     let era = year.div_euclid(400);
     let year_of_era = year - era * 400;
-    let month = month as i64;
-    let day_of_year = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day as i64 - 1;
+    let month = i64::from(month);
+    let day_of_year = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + i64::from(day) - 1;
     let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
     era * 146_097 + day_of_era - 719_468
 }
@@ -69,7 +69,7 @@ pub fn add_months(serial: i64, months: i64) -> Option<i64> {
     let (year, month, day) = to_ymd(serial);
     let index = year
         .checked_mul(12)?
-        .checked_add(month as i64 - 1)?
+        .checked_add(i64::from(month) - 1)?
         .checked_add(months)?;
     let (year, month) = (index.div_euclid(12), (index.rem_euclid(12) + 1) as u32);
     if !(MIN_YEAR..=MAX_YEAR).contains(&year) {
@@ -90,7 +90,7 @@ pub fn whole_months(start: i64, end: i64) -> i64 {
     }
     let (y1, m1, _) = to_ymd(start);
     let (y2, m2, _) = to_ymd(end);
-    let mut months = (y2 - y1) * 12 + (m2 as i64 - m1 as i64);
+    let mut months = (y2 - y1) * 12 + (i64::from(m2) - i64::from(m1));
     while months > 0 && add_months(start, months).is_none_or(|d| d > end) {
         months -= 1;
     }
@@ -104,7 +104,7 @@ pub fn workdays(start: i64, end: i64) -> i64 {
     }
     let days = end - start;
     let mut count = days / 7 * 5;
-    let first = weekday(start) as i64;
+    let first = i64::from(weekday(start));
     for offset in 0..days % 7 {
         if (first - 1 + offset) % 7 < 5 {
             count += 1;
@@ -149,14 +149,22 @@ pub fn parse(text: &str) -> Option<i64> {
     // The year needs all four digits: `21.10.26` is rejected rather than
     // read as the year 26.
     let (year, month, day) = match numbers('-') {
-        Some(n) if text.split('-').next()?.len() == 4 => (n[0], n[1], n[2]),
+        Some(n) if text.split('-').next()?.len() == 4 => {
+            let [y, m, d] = *n.as_slice() else {
+                return None;
+            };
+            (y, m, d)
+        }
         Some(_) => return None,
         None => {
             let n = numbers('.').or_else(|| numbers('/'))?;
             if text.rsplit(['.', '/']).next()?.len() != 4 {
                 return None;
             }
-            (n[2], n[1], n[0])
+            let [d, m, y] = *n.as_slice() else {
+                return None;
+            };
+            (y, m, d)
         }
     };
     from_ymd(year, u32::try_from(month).ok()?, u32::try_from(day).ok()?)
@@ -183,34 +191,37 @@ pub const WEEKDAYS: [&str; 7] = [
 ];
 
 pub fn weekday_name(serial: i64) -> &'static str {
-    WEEKDAYS[weekday(serial) as usize - 1]
+    let idx = usize::try_from(weekday(serial) - 1).unwrap_or(0);
+    WEEKDAYS.get(idx).copied().unwrap_or("")
 }
 
 /// Today's local date.
 pub fn today() -> i64 {
     #[cfg(windows)]
     {
-        // SAFETY: GetLocalTime only writes the provided SYSTEMTIME.
-        let time = unsafe {
-            let mut time = std::mem::zeroed::<windows_sys::Win32::Foundation::SYSTEMTIME>();
-            windows_sys::Win32::System::SystemInformation::GetLocalTime(&mut time);
-            time
-        };
-        if let Some(serial) = from_ymd(time.wYear as i64, time.wMonth as u32, time.wDay as u32) {
+        let mut time = windows_sys::Win32::Foundation::SYSTEMTIME::default();
+        // SAFETY: `time` is a writable stack struct for `GetLocalTime`.
+        unsafe { windows_sys::Win32::System::SystemInformation::GetLocalTime(&raw mut time) };
+        if let Some(serial) = from_ymd(
+            i64::from(time.wYear),
+            u32::from(time.wMonth),
+            u32::from(time.wDay),
+        ) {
             return serial;
         }
     }
     #[cfg(unix)]
     {
-        // SAFETY: time and localtime_r only write the provided values.
+        // SAFETY: `libc::tm` is C POD initialized by `localtime_r` before reading fields.
         let mut tm = unsafe { std::mem::zeroed::<libc::tm>() };
+        // SAFETY: passing null reads current time into the return value without dereferencing a pointer.
         let now = unsafe { libc::time(std::ptr::null_mut()) };
-        if !unsafe { libc::localtime_r(&now, &mut tm) }.is_null()
-            && let Some(serial) = from_ymd(
-                tm.tm_year as i64 + 1900,
-                (tm.tm_mon + 1) as u32,
-                tm.tm_mday as u32,
-            )
+        // SAFETY: `now` and `tm` are valid initialized stack storage.
+        let res = unsafe { libc::localtime_r(&now, &raw mut tm) };
+        if !res.is_null()
+            && let Ok(month) = u32::try_from(tm.tm_mon + 1)
+            && let Ok(day) = u32::try_from(tm.tm_mday)
+            && let Some(serial) = from_ymd(i64::from(tm.tm_year) + 1900, month, day)
         {
             return serial;
         }
@@ -218,7 +229,7 @@ pub fn today() -> i64 {
     // Anything else uses the UTC date.
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| (d.as_secs() / 86_400) as i64)
+        .map(|d| i64::try_from(d.as_secs() / 86_400).unwrap_or(i64::MAX))
         .unwrap_or_default()
 }
 
@@ -227,34 +238,36 @@ pub fn local_offset_seconds() -> i64 {
     #[cfg(windows)]
     {
         use windows_sys::Win32::{Foundation::SYSTEMTIME, System::SystemInformation};
-        // SAFETY: both calls only write the provided SYSTEMTIME values.
-        let (local, utc) = unsafe {
-            let mut local = std::mem::zeroed::<SYSTEMTIME>();
-            let mut utc = std::mem::zeroed::<SYSTEMTIME>();
-            SystemInformation::GetLocalTime(&mut local);
-            SystemInformation::GetSystemTime(&mut utc);
-            (local, utc)
-        };
+        let mut local = SYSTEMTIME::default();
+        let mut utc = SYSTEMTIME::default();
+        // SAFETY: `local` is a writable stack struct for `GetLocalTime`.
+        unsafe { SystemInformation::GetLocalTime(&raw mut local) };
+        // SAFETY: `utc` is a writable stack struct for `GetSystemTime`.
+        unsafe { SystemInformation::GetSystemTime(&raw mut utc) };
         let seconds = |t: &SYSTEMTIME| {
-            days_from_civil(t.wYear as i64, t.wMonth as u32, t.wDay as u32) * 86_400
-                + t.wHour as i64 * 3600
-                + t.wMinute as i64 * 60
-                + t.wSecond as i64
+            days_from_civil(i64::from(t.wYear), u32::from(t.wMonth), u32::from(t.wDay)) * 86_400
+                + i64::from(t.wHour) * 3600
+                + i64::from(t.wMinute) * 60
+                + i64::from(t.wSecond)
         };
         // Round to whole minutes: the two clocks are read a moment apart.
         let offset = seconds(&local) - seconds(&utc);
-        return (offset as f64 / 60.0).round() as i64 * 60;
+        (offset as f64 / 60.0).round() as i64 * 60
     }
     #[cfg(unix)]
     {
-        // SAFETY: time and localtime_r only write the provided values.
+        // SAFETY: `libc::tm` is C POD populated by `localtime_r` below.
         let mut tm = unsafe { std::mem::zeroed::<libc::tm>() };
+        // SAFETY: passing null returns current epoch seconds without writing to memory.
         let now = unsafe { libc::time(std::ptr::null_mut()) };
-        if !unsafe { libc::localtime_r(&now, &mut tm) }.is_null() {
-            return tm.tm_gmtoff as i64;
+        // SAFETY: `now` and `tm` are valid aligned stack values.
+        let res = unsafe { libc::localtime_r(&now, &raw mut tm) };
+        if !res.is_null() {
+            return i64::from(tm.tm_gmtoff);
         }
+        0
     }
-    #[allow(unreachable_code)]
+    #[cfg(not(any(windows, unix)))]
     0
 }
 

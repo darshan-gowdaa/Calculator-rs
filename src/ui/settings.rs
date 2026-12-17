@@ -2,14 +2,18 @@ use super::{
     app::{Calc, Panel},
     m3,
     shortcuts::{self, Command},
-    theme::*,
+    theme::{DEFAULT_SEED, column, icon, row},
 };
 use calculator_rs::{
     model::{ColorStyle, ZOOM_STEPS},
     numfmt::DecimalMark,
     updater::{self, AutoUpdate, UpdatePlan},
 };
-use gpui::{prelude::*, *};
+use gpui::prelude::*;
+use gpui::{
+    Animation, AnimationExt, App, Context, Div, FontWeight, IntoElement, RenderImage, SharedString,
+    Stateful, Window, canvas, div, img, px, rems, rgb,
+};
 
 pub(super) enum Update {
     Idle,
@@ -215,36 +219,34 @@ impl Calc {
                         row()
                             .gap_2()
                             .flex_wrap()
-                            .child(
-                                div()
-                                    .w(rems(8.5))
-                                    .bg(p.key)
-                                    .rounded(m3::RADIUS_FULL)
-                                    .px_2()
-                                    .child(self.field(&self.color_input)),
-                            )
-                            .child(
-                                self.button(
-                                    "apply-color",
-                                    self.tr("Apply color"),
-                                    false,
-                                    cx,
-                                    |app, window, cx| {
-                                        let text = app.color_input.read(cx).value();
-                                        if let Some(seed) =
-                                            gpui_kit_material_color::dynamic::SeedScheme::parse_hex(
-                                                &text,
-                                            )
-                                        {
-                                            app.set_color_seed(seed, window, cx);
-                                        } else {
-                                            app.notice =
-                                                Some(app.tr("Enter a color as #RRGGBB or #RGB"));
-                                        }
-                                    },
+                            .when_some(self.color_input.as_ref(), |r, color_input| {
+                                let input_ref = color_input.clone();
+                                r.child(
+                                    div()
+                                        .w(rems(8.5))
+                                        .bg(p.key)
+                                        .rounded(m3::RADIUS_FULL)
+                                        .px_2()
+                                        .child(self.field(color_input)),
                                 )
-                                .text_xs(),
-                            )
+                                .child(
+                                    self.button(
+                                        "apply-color",
+                                        self.tr("Apply color"),
+                                        false,
+                                        cx,
+                                        move |app, window, cx| {
+                                            let text = input_ref.read(cx).value();
+                                            if let Some(seed) = gpui_kit_material_color::dynamic::SeedScheme::parse_hex(&text) {
+                                                app.set_color_seed(seed, window, cx);
+                                            } else {
+                                                app.notice = Some(app.tr("Enter a color as #RRGGBB or #RGB"));
+                                            }
+                                        },
+                                    )
+                                    .text_xs(),
+                                )
+                            })
                             .when(cfg!(windows), |r| {
                                 r.child(
                                     self.button(
@@ -671,7 +673,6 @@ impl Calc {
     ) -> Stateful<Div> {
         let selected = self.notebook.color_seed.unwrap_or(DEFAULT_SEED) == seed;
         let label = format!("#{seed:06X}");
-        let tooltip = label.clone();
         let foreground = if gpui_kit_material_color::Color::hex(seed).luminance() > 0.179 {
             rgb(0x000000)
         } else {
@@ -703,7 +704,7 @@ impl Calc {
         })
         .text_color(foreground)
         .tooltip(move |window, cx| {
-            gpui_component::tooltip::Tooltip::new(tooltip.clone()).build(window, cx)
+            gpui_component::tooltip::Tooltip::new(label.clone()).build(window, cx)
         })
     }
 
@@ -714,12 +715,9 @@ impl Calc {
         cx: &mut Context<Self>,
     ) {
         self.notebook.color_seed = Some(seed & 0xffffff);
-        Self::set(
-            &self.color_input,
-            format!("#{:06X}", seed & 0xffffff),
-            window,
-            cx,
-        );
+        if let Some(color_input) = &self.color_input {
+            Self::set(color_input, format!("#{:06X}", seed & 0xffffff), window, cx);
+        }
         self.update_palette(window, cx);
         self.save();
     }
@@ -951,17 +949,15 @@ impl Calc {
             self.update,
             Update::Idle | Update::Current | Update::Failed(_) | Update::Available(_)
         );
-        let can_rollback = can_check
-            && updater::running_executable()
-                .is_ok_and(|exe| updater::previous_path(&exe).is_file());
+        let can_rollback = can_check && self.rollback_ready.unwrap_or(false);
 
         let animate = !self.isolated && !self.reduced_motion;
         let halo_color = p.hero;
-        let frames = self.author_avatar.clone();
+        let frames = self.author_avatar.as_ref().map(std::sync::Arc::clone);
         let paint_pfp =
             move |phase: f32,
                   has_avatar: bool,
-                  frames_opt: Option<&Vec<std::sync::Arc<RenderImage>>>| {
+                  frames_opt: Option<&[std::sync::Arc<RenderImage>]>| {
                 let (from, to, t) = m3::morph_shape_at(phase);
                 let rot = phase * std::f32::consts::TAU * 0.5;
                 let outer = canvas(
@@ -980,10 +976,17 @@ impl Calc {
                     .justify_center()
                     .relative()
                     .child(outer);
-                if has_avatar && let Some(frames_list) = frames_opt {
+                if has_avatar
+                    && let Some(frames_list) = frames_opt
+                    && !frames_list.is_empty()
+                {
                     let idx = ((phase.rem_euclid(1.0) * frames_list.len() as f32) as usize)
                         % frames_list.len();
-                    slot = slot.child(img(frames_list[idx].clone()).relative().size(px(94.)));
+                    slot = slot.child(
+                        img(std::sync::Arc::clone(&frames_list[idx]))
+                            .relative()
+                            .size(px(94.)),
+                    );
                 } else {
                     slot = slot.child(
                         div()
@@ -1013,11 +1016,13 @@ impl Calc {
                     .with_animation(
                         "about-pfp-morph",
                         Animation::new(std::time::Duration::from_secs(7)).repeat(),
-                        move |view, t| view.child(paint_pfp(t, frames.is_some(), frames.as_ref())),
+                        move |view, t| {
+                            view.child(paint_pfp(t, frames.is_some(), frames.as_deref()))
+                        },
                     )
                     .into_any_element()
             } else {
-                paint_pfp(0.0, frames.is_some(), frames.as_ref()).into_any_element()
+                paint_pfp(0.0, frames.is_some(), frames.as_deref()).into_any_element()
             });
 
         let author_links = row()

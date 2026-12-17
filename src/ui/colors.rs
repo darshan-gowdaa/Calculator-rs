@@ -36,10 +36,11 @@ pub(super) fn desktop_wallpaper() -> Result<std::path::PathBuf, String> {
         SPI_GETDESKWALLPAPER, SystemParametersInfoW,
     };
     let mut path = vec![0u16; 32768];
+    // SAFETY: `path` has length 32,768 u16 elements and `SPI_GETDESKWALLPAPER` writes NUL-terminated UTF-16.
     let ok = unsafe {
         SystemParametersInfoW(
             SPI_GETDESKWALLPAPER,
-            path.len() as u32,
+            u32::try_from(path.len()).unwrap_or(u32::MAX),
             path.as_mut_ptr().cast(),
             0,
         )
@@ -70,7 +71,8 @@ pub(super) fn choose_color(seed: u32) -> Option<u32> {
         Flags: CC_RGBINIT | CC_FULLOPEN,
         ..Default::default()
     };
-    if unsafe { ChooseColorW(&mut dialog) } == 0 {
+    // SAFETY: `dialog` has `lStructSize` set and valid stack storage for `custom`.
+    if unsafe { ChooseColorW(&raw mut dialog) } == 0 {
         return None;
     }
     let color = dialog.rgbResult;

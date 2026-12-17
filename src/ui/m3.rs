@@ -249,10 +249,10 @@ pub fn bake_morph_avatar_frames(
                     if edge <= 0.0 {
                         continue;
                     }
-                    let sr = raw[idx] as f32;
-                    let sg = raw[idx + 1] as f32;
-                    let sb = raw[idx + 2] as f32;
-                    let sa = (raw[idx + 3] as f32 / 255.0) * edge;
+                    let sr = f32::from(raw[idx]);
+                    let sg = f32::from(raw[idx + 1]);
+                    let sb = f32::from(raw[idx + 2]);
+                    let sa = (f32::from(raw[idx + 3]) / 255.0) * edge;
                     out[idx] = (sb * sa).round() as u8;
                     out[idx + 1] = (sg * sa).round() as u8;
                     out[idx + 2] = (sr * sa).round() as u8;

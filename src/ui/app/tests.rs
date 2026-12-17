@@ -51,7 +51,16 @@ fn notes_edit_lines_and_switch_pages_without_committing(cx: &mut TestAppContext)
     view.read_with(&visual, |app, cx| {
         assert_eq!(app.notebook.notes.active, 1);
         assert_eq!(app.notebook.notes.texts[1], "Budget\n500 usd to try\n2+3");
-        assert_eq!(app.notes.input.read(cx).cursor_position().line, 1);
+        assert_eq!(
+            app.notes
+                .input
+                .as_ref()
+                .unwrap()
+                .read(cx)
+                .cursor_position()
+                .line,
+            1
+        );
         assert_eq!(app.notebook.answer, "5040");
         assert_eq!(app.notebook.entries.len(), 4);
     });
@@ -69,7 +78,7 @@ fn notes_edit_lines_and_switch_pages_without_committing(cx: &mut TestAppContext)
     view.read_with(&visual, |app, cx| {
         assert_eq!(app.notebook.notes.active, 0);
         assert_eq!(
-            app.notes.input.read(cx).value().as_ref(),
+            app.notes.input.as_ref().unwrap().read(cx).value().as_ref(),
             app.notebook.notes.texts[0]
         );
         assert_eq!(app.notebook.notes.texts[1], "Budget\n500 usd to try\n2+30");
@@ -101,7 +110,10 @@ fn notes_restore_each_pages_caret_scroll_and_undo(cx: &mut TestAppContext) {
     visual.simulate_input("Other page");
     switch(&mut visual, 1);
     view.read_with(&visual, |app, cx| {
-        assert_eq!(app.notes.input.read(cx).cursor(), long.len() - 1);
+        assert_eq!(
+            app.notes.input.as_ref().unwrap().read(cx).cursor(),
+            long.len() - 1
+        );
     });
     assert_eq!(
         visual.debug_bounds("note-answer-40").unwrap().top(),

@@ -9,7 +9,7 @@ both languages/themes where applicable.
 
 ## Checklist
 
-- [ ] Focused change with behavioral coverage
-- [ ] English/Turkish messages updated
-- [ ] Documentation/changelog updated where appropriate
+- [ ] Focused change with tests (`tests/`)
+- [ ] All checks pass (`cargo fmt`, `cargo clippy --all-targets -- -D warnings`, `cargo test`)
+- [ ] Documentation / changelog updated where appropriate
 - [ ] No unrelated changes, artifacts, local state or credentials

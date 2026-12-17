@@ -306,7 +306,9 @@ impl Notebook {
         if self.entries.len() + removed.len() > HISTORY_LIMIT {
             return Err("Undo would exceed the 500-entry history limit.".into());
         }
-        let removed = self.history_undo.pop().unwrap();
+        let Some(removed) = self.history_undo.pop() else {
+            return Ok(false);
+        };
         for (index, entry) in removed {
             self.entries.insert(index.min(self.entries.len()), entry);
         }

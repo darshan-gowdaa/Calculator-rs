@@ -18,9 +18,12 @@ mod windows {
 
     impl Drop for Icons {
         fn drop(&mut self) {
-            // Both handles were created by LoadImageW without LR_SHARED.
+            // SAFETY: Both handles were created by LoadImageW without LR_SHARED.
             unsafe {
                 DestroyIcon(self.big);
+            }
+            // SAFETY: Both handles were created by LoadImageW without LR_SHARED.
+            unsafe {
                 DestroyIcon(self.small);
             }
         }
@@ -33,16 +36,22 @@ mod windows {
             codecs::ico::{IcoEncoder, IcoFrame},
             imageops::FilterType,
         };
-        let image = image::load_from_memory_with_format(
-            include_bytes!("../../assets/calculator-rs.png"),
+        let decoded = image::load_from_memory_with_format(
+            include_bytes!("../../assets/icon-256.png"),
             image::ImageFormat::Png,
         )
-        .map_err(|e| e.to_string())?
-        .resize_exact(256, 256, FilterType::Lanczos3)
-        .to_rgba8();
-        let palette = TonalPalette::from_argb(0xff000000 | seed);
-        let tones: Vec<u32> = (0..=100).map(|tone| palette.tone(tone as f64)).collect();
-        let mut tinted = image;
+        .map_err(|e| e.to_string())?;
+        let mut tinted = if decoded.width() == 256 && decoded.height() == 256 {
+            decoded.into_rgba8()
+        } else {
+            decoded
+                .resize_exact(256, 256, FilterType::Lanczos3)
+                .to_rgba8()
+        };
+        let palette = TonalPalette::from_argb(0xff00_0000 | seed);
+        let tones: Vec<u32> = (0..=100)
+            .map(|tone| palette.tone(f64::from(tone)))
+            .collect();
         for pixel in tinted.pixels_mut() {
             let luminance =
                 (u32::from(pixel[0]) * 54 + u32::from(pixel[1]) * 183 + u32::from(pixel[2]) * 19)
@@ -52,13 +61,16 @@ mod windows {
             pixel[1] = (color >> 8) as u8;
             pixel[2] = color as u8;
         }
-        let mut frames = Vec::new();
+        let mut frames = Vec::with_capacity(6);
         for side in [16, 32, 48, 64, 128, 256] {
-            let resized = image::imageops::resize(&tinted, side, side, FilterType::Lanczos3);
-            frames.push(
+            let frame = if side == 256 {
+                IcoFrame::as_png(tinted.as_raw(), side, side, ExtendedColorType::Rgba8)
+            } else {
+                let resized = image::imageops::resize(&tinted, side, side, FilterType::Lanczos3);
                 IcoFrame::as_png(resized.as_raw(), side, side, ExtendedColorType::Rgba8)
-                    .map_err(|e| e.to_string())?,
-            );
+            }
+            .map_err(|e| e.to_string())?;
+            frames.push(frame);
         }
         let mut output = Vec::new();
         IcoEncoder::new(&mut output)
@@ -76,7 +88,17 @@ mod windows {
 
     pub(in crate::ui) fn prepare(seed: u32) -> Result<PathBuf, String> {
         let path = icon_path()?;
+        let sidecar = path.with_extension("ico.color");
+        let tag = format!("{seed:06x}");
+        if path.is_file()
+            && std::fs::read_to_string(&sidecar)
+                .ok()
+                .is_some_and(|saved| saved.trim() == tag)
+        {
+            return Ok(path);
+        }
         calculator_rs::history::write_file(&path, &icon_bytes(seed)?)?;
+        let _ = calculator_rs::history::write_file(&sidecar, tag.as_bytes());
         Ok(path)
     }
 
@@ -89,7 +111,7 @@ mod windows {
             return Err("Missing Windows window handle.".into());
         };
         let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
-        // The file path is NUL-terminated; the loaded icons are owned by this object.
+        // SAFETY: `wide` is NUL-terminated UTF-16; the returned HICON is owned by `Icons`.
         let big = unsafe {
             LoadImageW(
                 ptr::null_mut(),
@@ -103,6 +125,7 @@ mod windows {
         if big.is_null() {
             return Err(std::io::Error::last_os_error().to_string());
         }
+        // SAFETY: `wide` is NUL-terminated UTF-16; the returned HICON is owned by `Icons`.
         let small = unsafe {
             LoadImageW(
                 ptr::null_mut(),
@@ -114,13 +137,17 @@ mod windows {
             )
         };
         if small.is_null() {
+            // SAFETY: `big` was validly allocated above and is freed before returning Err.
             unsafe { DestroyIcon(big) };
             return Err(std::io::Error::last_os_error().to_string());
         }
         let hwnd = handle.hwnd.get() as _;
+        // SAFETY: `hwnd` is a valid live window handle and `big` is a valid HICON.
+        unsafe { SendMessageW(hwnd, WM_SETICON, ICON_BIG as usize, big as isize) };
+        // SAFETY: `hwnd` is a valid live window handle and `small` is a valid HICON.
+        unsafe { SendMessageW(hwnd, WM_SETICON, ICON_SMALL as usize, small as isize) };
+        // SAFETY: `wide` is NUL-terminated UTF-16 path passed with SHCNF_PATHW.
         unsafe {
-            SendMessageW(hwnd, WM_SETICON, ICON_BIG as usize, big as isize);
-            SendMessageW(hwnd, WM_SETICON, ICON_SMALL as usize, small as isize);
             SHChangeNotify(
                 SHCNE_UPDATEITEM as i32,
                 SHCNF_PATHW,

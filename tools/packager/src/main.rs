@@ -98,8 +98,12 @@ fn write_zip(dest: &Path, entries: &[(&str, &[u8])]) -> Result<(), String> {
             (0u16, data.to_vec())
         };
 
-        let offset = out.len() as u32;
+        let offset = u32::try_from(out.len()).map_err(|_| "ZIP exceeds 4 GiB limit")?;
         let name_bytes = name.as_bytes();
+        let name_len = u16::try_from(name_bytes.len()).map_err(|_| "ZIP entry path too long")?;
+        let comp_size =
+            u32::try_from(payload.len()).map_err(|_| "Compressed ZIP entry exceeds 4 GiB")?;
+        let uncomp_size = u32::try_from(data.len()).map_err(|_| "ZIP entry exceeds 4 GiB")?;
         // Local file header
         out.extend_from_slice(&0x04034b50u32.to_le_bytes());
         out.extend_from_slice(&20u16.to_le_bytes());
@@ -108,9 +112,9 @@ fn write_zip(dest: &Path, entries: &[(&str, &[u8])]) -> Result<(), String> {
         out.extend_from_slice(&0u16.to_le_bytes());
         out.extend_from_slice(&0u16.to_le_bytes());
         out.extend_from_slice(&crc.to_le_bytes());
-        out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
-        out.extend_from_slice(&(data.len() as u32).to_le_bytes());
-        out.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
+        out.extend_from_slice(&comp_size.to_le_bytes());
+        out.extend_from_slice(&uncomp_size.to_le_bytes());
+        out.extend_from_slice(&name_len.to_le_bytes());
         out.extend_from_slice(&0u16.to_le_bytes());
         out.extend_from_slice(name_bytes);
         out.extend_from_slice(&payload);
@@ -118,15 +122,16 @@ fn write_zip(dest: &Path, entries: &[(&str, &[u8])]) -> Result<(), String> {
         central.push(Central {
             name: name_bytes.to_vec(),
             crc,
-            comp_size: payload.len() as u32,
-            uncomp_size: data.len() as u32,
+            comp_size,
+            uncomp_size,
             offset,
             method,
         });
     }
 
-    let cd_offset = out.len() as u32;
+    let cd_offset = u32::try_from(out.len()).map_err(|_| "ZIP central directory exceeds 4 GiB")?;
     for entry in &central {
+        let name_len = u16::try_from(entry.name.len()).map_err(|_| "ZIP entry path too long")?;
         out.extend_from_slice(&0x02014b50u32.to_le_bytes());
         out.extend_from_slice(&20u16.to_le_bytes());
         out.extend_from_slice(&20u16.to_le_bytes());
@@ -137,7 +142,7 @@ fn write_zip(dest: &Path, entries: &[(&str, &[u8])]) -> Result<(), String> {
         out.extend_from_slice(&entry.crc.to_le_bytes());
         out.extend_from_slice(&entry.comp_size.to_le_bytes());
         out.extend_from_slice(&entry.uncomp_size.to_le_bytes());
-        out.extend_from_slice(&(entry.name.len() as u16).to_le_bytes());
+        out.extend_from_slice(&name_len.to_le_bytes());
         out.extend_from_slice(&0u16.to_le_bytes());
         out.extend_from_slice(&0u16.to_le_bytes());
         out.extend_from_slice(&0u16.to_le_bytes());
@@ -146,8 +151,10 @@ fn write_zip(dest: &Path, entries: &[(&str, &[u8])]) -> Result<(), String> {
         out.extend_from_slice(&entry.offset.to_le_bytes());
         out.extend_from_slice(&entry.name);
     }
-    let cd_size = out.len() as u32 - cd_offset;
-    let count = central.len() as u16;
+    let cd_size = u32::try_from(out.len())
+        .map_err(|_| "ZIP exceeds 4 GiB limit")?
+        - cd_offset;
+    let count = u16::try_from(central.len()).map_err(|_| "Too many ZIP entries")?;
     out.extend_from_slice(&0x06054b50u32.to_le_bytes());
     out.extend_from_slice(&0u16.to_le_bytes());
     out.extend_from_slice(&0u16.to_le_bytes());
@@ -213,14 +220,18 @@ fn build_setup_bundle(version: &str, entries: &[(&str, &[u8])]) -> Result<Vec<u8
     let mut raw = Vec::new();
     raw.extend_from_slice(BUNDLE_MAGIC);
     let ver_bytes = version.as_bytes();
-    raw.extend_from_slice(&(ver_bytes.len() as u16).to_le_bytes());
+    let ver_len = u16::try_from(ver_bytes.len()).map_err(|_| "Version string too long")?;
+    let entry_count = u32::try_from(entries.len()).map_err(|_| "Too many bundle entries")?;
+    raw.extend_from_slice(&ver_len.to_le_bytes());
     raw.extend_from_slice(ver_bytes);
-    raw.extend_from_slice(&(entries.len() as u32).to_le_bytes());
+    raw.extend_from_slice(&entry_count.to_le_bytes());
     for &(rel, data) in entries {
         let p = rel.as_bytes();
-        raw.extend_from_slice(&(p.len() as u16).to_le_bytes());
+        let path_len = u16::try_from(p.len()).map_err(|_| "Bundle path too long")?;
+        let data_len = u64::try_from(data.len()).map_err(|_| "Bundle entry too large")?;
+        raw.extend_from_slice(&path_len.to_le_bytes());
         raw.extend_from_slice(p);
-        raw.extend_from_slice(&(data.len() as u64).to_le_bytes());
+        raw.extend_from_slice(&data_len.to_le_bytes());
         raw.extend_from_slice(data);
     }
     let mut encoder = ZlibEncoder::new(Vec::new(), Compression::best());
@@ -242,14 +253,17 @@ fn package_windows(
     if !bin_bytes.starts_with(b"MZ") || bin_bytes.len() < 0x44 {
         return Err("Not a valid Windows PE executable".into());
     }
-    let pe_off = u32::from_le_bytes(bin_bytes[0x3c..0x40].try_into().unwrap()) as usize;
-    let machine = u16::from_le_bytes(
-        bin_bytes
-            .get(pe_off + 4..pe_off + 6)
-            .ok_or("Truncated PE header")?
-            .try_into()
-            .unwrap(),
-    );
+    let pe_off_bytes: [u8; 4] = bin_bytes
+        .get(0x3c..0x40)
+        .and_then(|s| s.try_into().ok())
+        .ok_or("Not a valid Windows PE executable")?;
+    let pe_off = u32::from_le_bytes(pe_off_bytes) as usize;
+    let machine_bytes: [u8; 2] = pe_off
+        .checked_add(4)
+        .and_then(|start| start.checked_add(2).and_then(|end| bin_bytes.get(start..end)))
+        .and_then(|s| s.try_into().ok())
+        .ok_or("Truncated PE header")?;
+    let machine = u16::from_le_bytes(machine_bytes);
     let arch = match machine {
         0x8664 => "x86_64",
         0xAA64 => "aarch64",
@@ -334,7 +348,10 @@ fn package_windows(
     let mut sums = String::new();
     for path in &checksum_targets {
         let bytes = fs::read(path).map_err(|e| e.to_string())?;
-        let name = path.file_name().unwrap().to_string_lossy();
+        let name = path
+            .file_name()
+            .ok_or("Missing packaged asset filename")?
+            .to_string_lossy();
         sums.push_str(&format!("{}  {name}\n", sha256_hex(&bytes)));
     }
     fs::write(out_dir.join("SHA256SUMS"), sums).map_err(|e| e.to_string())?;
@@ -433,7 +450,10 @@ fn package_unix(
     let mut sums = String::new();
     for path in [&raw_path, &tar_path] {
         let bytes = fs::read(path).map_err(|e| e.to_string())?;
-        let name = path.file_name().unwrap().to_string_lossy();
+        let name = path
+            .file_name()
+            .ok_or("Missing packaged asset filename")?
+            .to_string_lossy();
         sums.push_str(&format!("{}  {name}\n", sha256_hex(&bytes)));
     }
     fs::write(out_dir.join(format!("{folder}-SHA256SUMS")), sums).map_err(|e| e.to_string())?;

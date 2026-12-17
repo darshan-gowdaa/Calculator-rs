@@ -8,6 +8,7 @@ static SCREENSHOT_FAILED: AtomicBool = AtomicBool::new(false);
 /// Lets a GUI-subsystem build print to the terminal it was started from.
 fn attach_console() {
     #[cfg(windows)]
+    // SAFETY: Win32 console attachment uses a valid constant sentinel and ignores errors.
     unsafe {
         windows_sys::Win32::System::Console::AttachConsole(
             windows_sys::Win32::System::Console::ATTACH_PARENT_PROCESS,
@@ -16,8 +17,6 @@ fn attach_console() {
 }
 
 fn main() -> std::process::ExitCode {
-    // Remember the program's path before an update can replace the file.
-    let executable = calculator_rs::updater::running_executable();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|s| {
         matches!(
@@ -37,6 +36,8 @@ fn main() -> std::process::ExitCode {
         }
         Ok(None) => {}
     }
+    // Remember the program's path after quick CLI flags exit so `--version` avoids extra I/O.
+    let executable = calculator_rs::updater::running_executable();
     if let Err(error) = ui::run(args) {
         eprintln!("Could not start calculator-rs: {error}");
         return std::process::ExitCode::FAILURE;

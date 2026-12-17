@@ -1,10 +1,14 @@
 use super::{
     app::{Calc, Panel},
     m3::{self, BlobShape},
-    theme::*,
+    theme::{DEFAULT_SEED, column, icon, row},
 };
 use calculator_rs::model::ColorStyle;
-use gpui::{prelude::*, *};
+use gpui::prelude::*;
+use gpui::{
+    Animation, AnimationExt, AnyElement, Context, Div, FontWeight, Window, canvas, div, px, rems,
+    rgb, size,
+};
 use std::time::Duration;
 
 const WELCOME_SWATCHES: [u32; 8] = [

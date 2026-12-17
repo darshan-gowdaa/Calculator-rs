@@ -1,12 +1,16 @@
 use super::{
     app::{Calc, Field},
-    theme::*,
+    theme::{AlignStart, column, row},
 };
 use calculator_rs::{
     formulas::{self, Format, Formula, Kind},
     i18n, numfmt,
 };
-use gpui::{prelude::*, *};
+use gpui::prelude::*;
+use gpui::{
+    AnyElement, ClipboardItem, Context, Div, Entity, FontWeight, IntoElement, PromptButton,
+    PromptLevel, SharedString, Window, div, px, rems,
+};
 use gpui_component::input::InputState;
 
 /// What clicking a result puts on the clipboard. `display` is the row's whole
@@ -68,7 +72,7 @@ fn editor(
 }
 
 impl DraftInput {
-    fn new(field: formulas::Field, window: &mut Window, cx: &mut Context<Calc>) -> Self {
+    fn new(field: &formulas::Field, window: &mut Window, cx: &mut Context<Calc>) -> Self {
         Self {
             name: editor(&field.name, "amount", window, cx),
             label: editor(&field.label, "", window, cx),
@@ -78,7 +82,7 @@ impl DraftInput {
     }
 }
 impl DraftOutput {
-    fn new(output: formulas::Output, window: &mut Window, cx: &mut Context<Calc>) -> Self {
+    fn new(output: &formulas::Output, window: &mut Window, cx: &mut Context<Calc>) -> Self {
         Self {
             name: editor(&output.name, "total", window, cx),
             label: editor(&output.label, "", window, cx),
@@ -120,8 +124,11 @@ impl Calc {
         if let Some(draft) = &self.draft_form {
             return self.formula_editor(draft, cx).into_any_element();
         }
+        let Some(formula_search) = &self.formula_search else {
+            return div().into_any_element();
+        };
         let p = self.palette;
-        let query = i18n::fold(&self.formula_search.read(cx).value());
+        let query = i18n::fold(&formula_search.read(cx).value());
         let library = formulas::builtins()
             .iter()
             .chain(&self.notebook.formulas)
@@ -163,11 +170,7 @@ impl Calc {
                         },
                     )),
             )
-            .child(
-                div()
-                    .max_w(px(400.))
-                    .child(self.entry(&self.formula_search)),
-            )
+            .child(div().max_w(px(400.)).child(self.entry(formula_search)))
             .child(
                 div()
                     .id("formula-library")
@@ -261,8 +264,11 @@ impl Calc {
                                             if prompt.await == Ok(0) {
                                                 let _ = this.update_in(cx, |app, window, cx| {
                                                     app.notebook.formulas.retain(|f| f.id != id);
-                                                    app.formula_id
-                                                        .clone_from(&formulas::builtins()[0].id);
+                                                    if let Some(first) =
+                                                        formulas::builtins().first()
+                                                    {
+                                                        app.formula_id.clone_from(&first.id);
+                                                    }
                                                     app.reset_formula_inputs(window, cx);
                                                     app.save();
                                                     cx.notify();
@@ -384,12 +390,12 @@ impl Calc {
             description: editor(&formula.description, "", window, cx),
             inputs: formula
                 .inputs
-                .into_iter()
+                .iter()
                 .map(|field| DraftInput::new(field, window, cx))
                 .collect(),
             outputs: formula
                 .outputs
-                .into_iter()
+                .iter()
                 .map(|output| DraftOutput::new(output, window, cx))
                 .collect(),
         });
@@ -501,7 +507,7 @@ impl Calc {
                             if let Some(draft) = &mut app.draft_form {
                                 draft
                                     .inputs
-                                    .push(DraftInput::new(Default::default(), window, cx));
+                                    .push(DraftInput::new(&Default::default(), window, cx));
                             }
                         },
                     )
@@ -572,7 +578,7 @@ impl Calc {
                         |app, window, cx| {
                             if let Some(draft) = &mut app.draft_form {
                                 draft.outputs.push(DraftOutput::new(
-                                    Default::default(),
+                                    &Default::default(),
                                     window,
                                     cx,
                                 ));
@@ -638,6 +644,7 @@ impl Calc {
             self.notebook.formulas.push(formula);
         }
         self.draft_form = None;
+        self.vars_revision = self.vars_revision.wrapping_add(1);
         self.reset_formula_inputs(window, cx);
         self.save();
     }

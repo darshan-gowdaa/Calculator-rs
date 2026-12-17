@@ -1,35 +1,22 @@
 # Contributing to calculator-rs
 
-Keep code, documentation, issues and pull requests in English. User-facing
-messages belong in both locale catalogues. Contributions use the MIT license.
+Thanks for wanting to help make **calculator-rs** better! Bug fixes, UI polish, performance wins, documentation cleanups, and new calculator/unit tests are all welcome.
 
-## Setup and checks
+## Getting Started
 
-Install Rust 1.93+, Windows MSVC C++ tools and a Windows SDK with `fxc.exe`. Fork the repository,
-create a focused branch from `main`, and use `cargo run --locked` to develop.
+Make sure you have **Rust 1.98+** and the native toolchain for your OS (MSVC on Windows, Xcode CLT on macOS, or `clang` + GTK/Wayland/X11/Vulkan dev headers on Linux — see [check.yml](.github/workflows/check.yml)).
 
-```powershell
+```sh
+git clone https://github.com/darshan-gowdaa/Calculator-rs.git
+cd Calculator-rs
 cargo fmt --all -- --check
 cargo clippy --all-targets --locked -- -D warnings
 cargo test --all-targets --locked
-cargo build --release --locked
-pwsh -NoProfile -File scripts/test-install.ps1
 ```
 
-## Expectations
+## House Rules
 
-- Explain the user-visible problem and resulting behavior; include UI screenshots.
-- Discuss large features in an issue first and keep changes focused.
-- Reproduce bugs before fixing them and retain behavioral regression tests.
-- Add messages to both `locales/en.json` and `locales/tr.json` with matching keys.
-- Check both themes/languages and compact/wide sizes for UI changes;
-  `scripts/screenshots.ps1` regenerates the README images from demo data.
-- Preserve old history compatibility; new settings need serde defaults.
-- Keep the engine independent of egui. Keep bounded network work in `updater.rs`.
-- Never add telemetry, unsolicited requests, credentials or local state.
-- Commit `Cargo.lock`; do not commit `target`, `dist` or local artifacts.
-- Do not loosen tests or accuracy limits to hide failures.
-
-Report exact expressions/input sequences, version, Windows version and sanitized
-logs. Report security issues privately per [SECURITY.md](SECURITY.md). Follow the
-[Code of Conduct](CODE_OF_CONDUCT.md).
+- **Keep it offline and honest.** Calculations and notes belong strictly on the user's machine; external network requests should stay explicit, opt-in, or clearly documented.
+- **No `unwrap()` outside tests.** Follow the crate `[lints]` and [clippy.toml](clippy.toml) setup cleanly — return errors, add `// SAFETY:` comments to every `unsafe` block, and prefer zero-allocation paths where hot UI code runs.
+- **Keep PRs focused and tested.** Include unit or integration tests under `tests/` for calculation, unit, date, formula, or updater behavior changes, and keep changes small enough for a quick read.
+- **Preserve attribution.** Keep the MIT copyright notice in [LICENSE](LICENSE) and third-party dependency notices in [licenses/](licenses/) untouched.

@@ -4,27 +4,32 @@
 
 <br/>
 
+  <sub>What is calculator-rs? Its a fast, offline-first desktop calculator written in Rust with GPU-accelerated GPUI rendering and a clean Material 3 Expressive Tonal Blue look. Runs completely on your machine without collecting your data!</sub>
+  <br/>
+
+<br/>
+
 <p align="center">
   <a href="https://github.com/darshan-gowdaa/Calculator-rs/releases">
-    <img src="https://shieldcn.dev/github/downloads/darshan-gowdaa/Calculator-rs.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=18222D&labelTextColor=F8FAFC&color=1F4975&valueColor=FFFFFF&logo=github&logoColor=60A5FA" alt="Downloads"/>
+    <img src="https://shieldcn.dev/github/downloads/darshan-gowdaa/Calculator-rs.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=18222D&labelTextColor=F8FAFC&color=F59E0B&valueColor=18181B&logo=github&logoColor=FBBF24" alt="Downloads"/>
   </a>
   <a href="https://github.com/darshan-gowdaa/Calculator-rs/stargazers">
-    <img src="https://shieldcn.dev/github/stars/darshan-gowdaa/Calculator-rs.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=18222D&labelTextColor=F8FAFC&color=1F4975&valueColor=FFFFFF&logo=github&logoColor=93C5FD" alt="Stars"/>
+    <img src="https://shieldcn.dev/github/stars/darshan-gowdaa/Calculator-rs.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=18222D&labelTextColor=F8FAFC&color=8B5CF6&valueColor=FFFFFF&logo=github&logoColor=C4B5FD" alt="Stars"/>
   </a>
   <a href="https://github.com/darshan-gowdaa/Calculator-rs/network/members">
-    <img src="https://shieldcn.dev/github/forks/darshan-gowdaa/Calculator-rs.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=18222D&labelTextColor=F8FAFC&color=1F4975&valueColor=FFFFFF&logo=git&logoColor=60A5FA" alt="Forks"/>
+    <img src="https://shieldcn.dev/github/forks/darshan-gowdaa/Calculator-rs.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=18222D&labelTextColor=F8FAFC&color=10B981&valueColor=052E16&logo=git&logoColor=6EE7B7" alt="Forks"/>
   </a>
   <a href="https://github.com/darshan-gowdaa/Calculator-rs/releases/latest">
-    <img src="https://shieldcn.dev/github/release/darshan-gowdaa/Calculator-rs.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=18222D&labelTextColor=F8FAFC&color=0078D4&valueColor=FFFFFF&logo=githubactions&logoColor=FFFFFF" alt="Latest Release"/>
+    <img src="https://shieldcn.dev/github/release/darshan-gowdaa/Calculator-rs.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=18222D&labelTextColor=F8FAFC&color=0078D4&valueColor=FFFFFF&logo=githubactions&logoColor=FFFFFF" alt="Release"/>
   </a>
   <a href="https://github.com/darshan-gowdaa/Calculator-rs/releases/latest">
-    <img src="https://shieldcn.dev/badge/Platforms-Windows%20%7C%20macOS%20%7C%20Linux-1F4975.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=18222D&labelTextColor=F8FAFC&color=1F4975&valueColor=FFFFFF" alt="Platforms"/>
+    <img src="https://shieldcn.dev/badge/Platforms-Windows%20%7C%20macOS%20%7C%20Linux-06B6D4.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=18222D&labelTextColor=F8FAFC&color=06B6D4&valueColor=083344" alt="Platforms"/>
   </a>
   <a href="Cargo.toml">
-    <img src="https://shieldcn.dev/badge/Rust-1.98%2B-1F4975.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=18222D&labelTextColor=F8FAFC&color=1F4975&valueColor=FFFFFF&logo=rust&logoColor=93C5FD" alt="Rust 1.98+"/>
+    <img src="https://shieldcn.dev/badge/Rust-1.98%2B-F43F5E.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=18222D&labelTextColor=F8FAFC&color=F43F5E&valueColor=FFFFFF&logo=rust&logoColor=FDA4AF" alt="Rust 1.98+"/>
   </a>
   <a href="LICENSE">
-    <img src="https://shieldcn.dev/badge/License-MIT-1F4975.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=18222D&labelTextColor=F8FAFC&color=1F4975&valueColor=FFFFFF" alt="MIT License"/>
+    <img src="https://shieldcn.dev/badge/License-MIT-EC4899.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=18222D&labelTextColor=F8FAFC&color=EC4899&valueColor=FFFFFF" alt="MIT License"/>
   </a>
 </p>
 
@@ -33,33 +38,56 @@
     <img src="https://shieldcn.dev/badge/Download-Latest%20Release-0078D4.svg?mode=dark&radius=999&font=geist&split=true&height=30&fontSize=13&labelColor=0F1722&labelTextColor=93C5FD&color=0078D4&valueColor=FFFFFF" alt="Download Latest Release"/>
   </a>
   <a href="https://github.com/darshan-gowdaa/Calculator-rs/releases/latest/download/calculator-rs-v0.10.0-windows-x86_64-setup.exe">
-    <img src="https://shieldcn.dev/badge/Windows%20x64-Setup%20(.exe)-1F4975.svg?mode=dark&radius=999&font=geist&split=true&height=30&fontSize=13&labelColor=18222D&labelTextColor=F8FAFC&color=1F4975&valueColor=FFFFFF" alt="Windows Setup Installer"/>
+    <img src="https://shieldcn.dev/badge/Windows%20x64-Setup%20(.exe)-10B981.svg?mode=dark&radius=999&font=geist&split=true&height=30&fontSize=13&labelColor=18222D&labelTextColor=6EE7B7&color=10B981&valueColor=052E16" alt="Windows Setup Installer"/>
   </a>
   <a href="https://github.com/darshan-gowdaa/Calculator-rs/releases/latest/download/calculator-rs-v0.10.0-windows-x86_64.zip">
-    <img src="https://shieldcn.dev/badge/Windows%20x64-Portable%20(.zip)-18222D.svg?mode=dark&radius=999&font=geist&split=true&height=30&fontSize=13&labelColor=0F1722&labelTextColor=93C5FD&color=18222D&valueColor=FFFFFF" alt="Windows Portable ZIP"/>
+    <img src="https://shieldcn.dev/badge/Windows%20x64-Portable%20(.zip)-8B5CF6.svg?mode=dark&radius=999&font=geist&split=true&height=30&fontSize=13&labelColor=18222D&labelTextColor=C4B5FD&color=8B5CF6&valueColor=FFFFFF" alt="Windows Portable ZIP"/>
   </a>
-  <a href="https://github.com/darshan-gowdaa/Calculator-rs/actions/workflows/check.yml">
-    <img src="https://shieldcn.dev/badge/CI-Checks%20Workflow-18222D.svg?mode=dark&radius=999&font=geist&split=true&height=30&fontSize=13&labelColor=0F1722&labelTextColor=93C5FD&color=18222D&valueColor=FFFFFF" alt="CI Checks Workflow"/>
+  <a href="https://www.darshan-gowdaa.tech/">
+    <img src="https://shieldcn.dev/badge/Website-darshan--gowdaa.tech-F43F5E.svg?mode=dark&radius=999&font=geist&split=true&height=30&fontSize=13&labelColor=18222D&labelTextColor=FDA4AF&color=F43F5E&valueColor=FFFFFF" alt="Developer Website"/>
   </a>
-</p>
-
-<p>
-  Built in Rust by <a href="https://github.com/darshan-gowdaa">Darshan Gowda G S</a> (<a href="https://www.darshan-gowdaa.tech/">darshan-gowdaa.tech</a>). Runs locally offline on Windows, macOS, and Linux with GPU-accelerated GPUI rendering and Material 3 Expressive Tonal Blue theming.
 </p>
 
 </div>
 
 > [!NOTE]
-> All calculations, history, formulas, and math notes stay strictly local in `app.ron`. Optional startup exchange-rate sync uses `api.frankfurter.dev` with an offline fallback table, and self-updates verify SHA-256 manifests before replacing binaries.
+> No account needed and your calculations stay on your own machine in `app.ron`. The only network calls are optional startup exchange-rate sync from `api.frankfurter.dev` (with an offline fallback table) and opt-in update checks against GitHub Releases.
 
 > [!TIP]
-> On Windows, you can bind the dedicated hardware Calculator keyboard key (`AppKey 18`) to launch **calculator-rs** during onboarding or from **Settings -> Windows Calculator key**, with one-click restoration of your previous mapping.
+> Always download prebuilt binaries directly from the [releases page](https://github.com/darshan-gowdaa/Calculator-rs/releases) of this repo and verify them with `SHA256SUMS`. On Windows, you can bind your physical Calculator keyboard key (`AppKey 18`) right inside the onboarding flow or **Settings**.
+
+**Full documentation:** [User Guide](docs/USER_GUIDE.md) | [Architecture](docs/ARCHITECTURE.md) | [Updates](docs/UPDATES.md) | [Releasing](docs/RELEASING.md)
 
 ---
 
-## Tonal Blue Showcase
+## How to install?
 
-The default palette uses Material 3 **Tonal Blue (`#0078D4`)** across dark, light, compact, and high-contrast modes, adapting smoothly from a single compact calculator window (`420 x 650`) to a full desktop workspace with inline history (`1200 x 810`).
+1. Open the [latest release](https://github.com/darshan-gowdaa/Calculator-rs/releases/latest).
+2. Download the package that matches your computer. On Windows 11/10 PCs, grab **Windows Setup (`.exe`)** for the Start Menu shortcut, integrated GPU preference, and optional hardware Calculator-key toggle, or grab the portable **`.zip`** if you prefer zero system changes.
+3. Run the installer (or unzip anywhere) and open **calculator-rs**. No runtime frameworks or external installers are needed.
+4. The first run greets you with a quick onboarding screen to pick your Material 3 palette and optionally claim your Windows Calculator key. All your existing history and formulas stay intact if you upgrade later.
+
+| Build | Use it when |
+| --- | --- |
+| **Windows Setup (`.exe`)** | Almost every Windows PC; registers Start Menu, `App Paths`, Uninstall, and integrated GPU preference. |
+| **Windows Portable (`.zip`)** | You want a standalone binary folder you can drop anywhere with zero registry changes. |
+| **macOS / Linux (`.tar.gz`)** | You run Apple Silicon / Intel macOS or Linux x64 / ARM64 (artifacts built cleanly on CI). |
+
+---
+
+## Dynamic Themes & Color Personalization
+
+Tonal Blue (`#0078D4`) is only the starting point. **calculator-rs** generates full Material 3 **Tonal**, **Neutral**, and **Expressive** palettes from any hex color, built-in color swatches and shades, any image file, or your current Windows desktop wallpaper — and automatically recolors your window and shortcut icons to match.
+
+<div align="center">
+  <img src="docs/images/theme-palettes.svg" alt="Material 3 Expressive Themes Showcase" />
+</div>
+
+<br/>
+
+## Some Preview (Tonal Blue Showcase)
+
+The default theme uses Material 3 **Tonal Blue (`#0078D4`)** across dark, light, compact, and high-contrast modes, adapting smoothly from a tight desktop pad (`420 x 650`) to an expanded workspace with inline history (`1200 x 810`).
 
 <table>
   <tr>
@@ -75,23 +103,6 @@ The default palette uses Material 3 **Tonal Blue (`#0078D4`)** across dark, ligh
     </td>
   </tr>
 </table>
-
----
-
-## Highlights
-
-- **Exact 28-digit decimal arithmetic** — Fixed-point `Decimal` calculations avoid binary floating-point surprises while still surfacing simplified fractions (`= 1/3`, `= 1 2/3`) and exact vs. approximate markers.
-- **Standard & Scientific modes** — Clean keypad alongside a toggleable `2nd` scientific layer (`sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh`, `ln`, `log`, `cbrt`, `nCr`, `nPr`, `10^x`, `2^x`, `mod`).
-- **Keyboard-first workflow with live key feedback** — Press `Enter` or `=` to calculate, `Delete` or `Clear` for `CE` (Clear Entry), `F9` or `±` to negate numbers or trailing operands cleanly, `Up` / `Down` arrows to cycle calculation history (keeping your draft), and `Ctrl+1` through `Ctrl+8` to switch workspaces. Every keyboard or numpad stroke highlights and morphs its matching on-screen keypad button in sync with M3 Expressive motion.
-- **Interactive Memory & History** — Recall `mem` from a clickable pill chip or clear with one tap; search, pin, copy, export CSV, undo clears, and import legacy history backups safely.
-- **Material 3 Expressive Tonal Blue & Dynamic Color** — Pick System, Dark, Light, or High Contrast; switch between Tonal, Neutral, and Expressive color styles; extract palettes from custom images or Windows desktop wallpaper; and apply live window/shortcut recoloring with Windows reduced-motion support.
-- **Windows Hardware & Installer Integration** — Pure-Rust setup installer (`tools/setup`) with Start Menu shortcut, `Uninstall` and `App Paths` registration, integrated-GPU power preference (`GpuPreference=1`), Always on Top window pin, and optional Windows Calculator Key (`AppKey 18`) assignment in Welcome and Settings.
-
----
-
-## Onboarding, Compact & Accessibility
-
-New installations greet you with an interactive onboarding flow to pick your Material 3 palette and check your Windows calculator key before launching straight into calculation.
 
 <table>
   <tr>
@@ -120,44 +131,9 @@ New installations greet you with an interactive onboarding flow to pick your Mat
 
 ---
 
-## calculator-rs vs. Windows Calculator
-
-Measured side by side on the same Windows 11 x86_64 machine comparing **calculator-rs v0.10.0** (Rust + GPUI) against **Microsoft Windows Calculator (`11.2607.0.0`, X64)**.
-
-### Features
-
-| Capability | calculator-rs v0.10.0 | Windows Calculator (`11.2607.0.0`) |
-| --- | --- | --- |
-| Standard, Scientific, Programmer, Graphing, Date, Currency & 13 Unit Categories | Yes (all 8 workspaces) | Yes (all equivalent modes & converters) |
-| Exact Decimal Precision & Fraction Display | 28-digit fixed `Decimal` + mixed fractions (`= 1 2/3`) | Arbitrary/32+ digit float + decimal output only |
-| Interactive Math Notes (variables, inline mixed units & currency, running Sum) | Built in (`Ctrl+6`, multi-page notebook) | Not included |
-| Custom Reusable Formulas & Built-in Finance Templates | Built in (`Ctrl+5`, JSON import/export) | Not included |
-| Live Multi-Currency & All-Unit Comparison Table | Built in (scrollable ~30-currency list + live comparisons) | Single source-to-target conversion only |
-| Numpad / Keyboard On-Screen Key Animation | M3 Expressive shape morph & tonal flash on keypress | Standard focus/hover highlight only |
-| Dynamic Material 3 Expressive Theming | Tonal / Neutral / Expressive styles, wallpaper/image seed extraction, hex picker, auto-recolored taskbar icon | Light / Dark / System accent tint only |
-| Keyboard Navigation & Shortcut Customization | Rebindable `Ctrl+1`..`8`, `Up`/`Down` history recall, `F9` negate, `Delete` `CE` | Fixed shortcuts only |
-| Always on Top & Compact Window | Supported (`420 x 650` compact to `1200 x 810` expanded) | Keep-on-top compact mode supported |
-| Hardware Windows Calculator Key (`AppKey 18`) Assignment | Built-in detection, toggle & restore in Welcome/Settings | Default target only |
-| Cross-Platform Support | Windows (x64/ARM64), macOS (Intel/Apple Silicon), Linux (x64/ARM64) | Windows only |
-
-### Memory, Size & Startup Comparison
-
-Values reflect 3 consecutive cold/warm launch passes measured at idle (~2s after window handle creation) on Windows 11 x86_64:
-
-| Metric | calculator-rs v0.10.0 | Windows Calculator (`11.2607.0.0`) | Notes |
-| --- | --- | --- | --- |
-| **Installer / Package Size** | **11.0 MiB** (`11,543,868 B` setup) / **10.3 MiB** (`.zip`) | **18.2 MiB** (`19,065,228 B` Appx package) | Pre-installed Store Appx also relies on shared OS XAML/WinUI frameworks |
-| **Installed Binary Footprint** | **27.6 MiB** (`28,962,816 B` single `.exe`) | **18.2 MiB** Appx + system WinUI runtime | `calculator-rs` is completely standalone with zero OS framework dependencies |
-| **Warm Startup to Window** | **202 ms** median (`202 ms` warm / `1096 ms` first load) | **216 ms** median (`206–227 ms`) | Measured via `MainWindowHandle` ready time |
-| **Working Set RAM (Idle)** | **~92.5 MiB** (`96.8–98.2 MB`) | **~112.2 MiB** (`117.7 MB`) | ~17.6% lower total resident memory (`WorkingSet64`) for `calculator-rs` |
-| **Private Memory (Commit)** | **~94.5 MiB** (`98.8–100.2 MB`) | **~62.8 MiB** (`65.7–65.9 MB`) | Windows Calculator shares system WinUI DLLs across OS processes |
-| **Active Idle Threads** | **20 threads** | **27 threads** | Fewer background runtime threads in `calculator-rs` |
-
----
-
 ## All Eight Workspaces
 
-Switch effortlessly between everyday calculation, conversions, programming, graphing, formulas, live math notes, dates, and currencies.
+Everything sits one click (`Ctrl+1` .. `Ctrl+8`) away without switching apps.
 
 <table>
   <tr>
@@ -233,6 +209,68 @@ Switch effortlessly between everyday calculation, conversions, programming, grap
 
 ---
 
+## calculator-rs vs. Windows Calculator
+
+Measured side by side on the same Windows 11 x86_64 machine comparing **calculator-rs v0.10.0** (Rust + GPUI) against **Microsoft Windows Calculator (`11.2607.0.0`, X64)**.
+
+### Features
+
+| Capability | calculator-rs v0.10.0 | Windows Calculator (`11.2607.0.0`) |
+| --- | --- | --- |
+| Standard, Scientific, Programmer, Graphing, Date, Currency & 13 Unit Categories | Yes (all 8 workspaces) | Yes (all equivalent modes & converters) |
+| Exact Decimal Precision & Fraction Display | 28-digit fixed `Decimal` + mixed fractions (`= 1 2/3`) | Arbitrary/32+ digit float + decimal output only |
+| Interactive Math Notes (variables, inline mixed units & currency, running Sum) | Built in (`Ctrl+6`, multi-page notebook) | Not included |
+| Custom Reusable Formulas & Built-in Finance Templates | Built in (`Ctrl+5`, JSON import/export) | Not included |
+| Live Multi-Currency & All-Unit Comparison Table | Built in (scrollable ~30-currency list + live comparisons) | Single source-to-target conversion only |
+| Numpad / Keyboard On-Screen Key Animation | M3 Expressive shape morph & tonal flash on keypress | Standard focus/hover highlight only |
+| Dynamic Material 3 Expressive Theming | Tonal / Neutral / Expressive styles, wallpaper/image seed extraction, hex picker, auto-recolored taskbar icon | Light / Dark / System accent tint only |
+| Keyboard Navigation & Shortcut Customization | Rebindable `Ctrl+1`..`8`, `Up`/`Down` history recall, `F9` negate, `Delete` `CE` | Fixed shortcuts only |
+| Always on Top & Compact Window | Supported (`420 x 650` compact to `1200 x 810` expanded) | Keep-on-top compact mode supported |
+| Hardware Windows Calculator Key (`AppKey 18`) Assignment | Built-in detection, toggle & restore in Welcome/Settings | Default target only |
+| Cross-Platform Support | Windows (x64/ARM64), macOS (Intel/Apple Silicon), Linux (x64/ARM64) | Windows only |
+
+### Memory, Size & Startup Comparison
+
+Values reflect 3 consecutive launch passes measured at idle (~1.5s after window handle creation) on Windows 11 x86_64:
+
+| Metric | calculator-rs v0.10.0 | Windows Calculator (`11.2607.0.0`) | Notes |
+| --- | --- | --- | --- |
+| **Installer / Package Size** | **6.3 MiB** (`6,609,356 B` setup) / **5.8 MiB** (`.zip`) | **18.2 MiB** (`19,065,228 B` Appx package) | Pre-installed Store Appx also relies on shared OS XAML/WinUI frameworks |
+| **Installed Binary Footprint** | **13.9 MiB** (`14,620,160 B` single `.exe`) | **18.2 MiB** Appx + system WinUI runtime | Smaller standalone footprint with zero OS framework dependencies |
+| **Warm Startup to Window** | **200 ms** (`200–202 ms` warm) | **216 ms** median | Measured via `MainWindowHandle` ready time |
+| **Working Set RAM (Idle)** | **~98.3 MiB** | **~112.2 MiB** | Lower total resident memory (`WorkingSet64`) for `calculator-rs` |
+| **Active Idle Threads** | **20 threads** | **27 threads** | Fewer background runtime threads in `calculator-rs` |
+
+---
+
+## FAQ
+
+**Q: Does this send my calculations or notes anywhere?**
+
+A: Nope. Everything you compute, pin, write in Math Notes, or save in custom formulas lives locally in `app.ron` inside your user data folder. It works completely offline.
+
+**Q: How does auto currency updating work?**
+
+A: When you launch **calculator-rs**, it refreshes exchange rates silently from `api.frankfurter.dev`. If you are offline or the server is unreachable, it seamlessly falls back to the cached/bundled rates table.
+
+**Q: The physical Calculator key on my keyboard still opens Windows Calculator, why?**
+
+A: Some vendor keyboards handle media/launch keys inside proprietary keyboard firmware or companion software instead of the standard Windows `AppKey\18` registry entry. For standard keyboards, toggling the Calculator key in Welcome or Settings works out of the box and preserves your original mapping so you can restore it anytime.
+
+**Q: Are animations laggy on battery or remote desktop?**
+
+A: Nope — **calculator-rs** reads your Windows reduced-motion accessibility setting automatically, prefers your integrated GPU (`GpuPreference=1`), and lets you toggle animations cleanly at any time.
+
+**Q: How do self-updates and rollback work?**
+
+A: Open **About -> Check for updates** (or choose automatic Notify / Install). Before touching anything, **calculator-rs** verifies `SHA256SUMS`, checks executable byte size & `--version` output, and saves a copy next to the executable so you can one-click restore the previous version if you ever want to go back.
+
+**Q: Can I contribute or customize it?**
+
+A: Ofc! Fork it, tweak it, and open a PR against `main`. All checks run cleanly across Windows, Ubuntu, and macOS via GitHub Actions.
+
+---
+
 ## Keyboard Shortcuts
 
 | Key | Action | Scope |
@@ -247,57 +285,51 @@ Switch effortlessly between everyday calculation, conversions, programming, grap
 | `Ctrl+Plus` / `Ctrl+Minus` | Adjust UI zoom (`Ctrl+0` resets) | Global |
 | `F1` | Open Help & shortcut reference (`Ctrl+,` for Settings) | Global |
 
-Custom shortcuts can be reassigned or cleared directly from **Settings**.
-
 ---
 
-## Installation & Building from Source
+## How to build it yourself
 
-### Prebuilt Releases
+You only need this if you want to tweak the code or inspect the internals.
 
-Download the latest release for your platform from [GitHub Releases](https://github.com/darshan-gowdaa/Calculator-rs/releases/latest):
+### What you need
 
-- **Windows (x86_64 & ARM64)** — Run the self-extracting `setup.exe` for Start Menu, Uninstall entry, `App Paths`, integrated GPU preference, and optional calculator-key mapping, or use the portable `.zip`.
-- **macOS (Apple Silicon & Intel)** — Portable `.app` bundle and executable archive (unsigned; right-click to open if Gatekeeper prompts).
-- **Linux (x86_64 & ARM64)** — Portable `.tar.gz` archive containing binary, `.desktop` file, and application icon.
+- Windows, macOS, or Linux desktop
+- **Rust 1.98+** (`rustup update stable`) and a native C/C++ build toolchain (`MSVC` on Windows, `clang` + GTK/Wayland/X11 dev headers on Linux, Xcode CLT on macOS)
 
-### Build Locally
-
-Requires **Rust 1.98+** and a platform C/C++ toolchain:
+### Steps
 
 ```sh
+git clone https://github.com/darshan-gowdaa/Calculator-rs.git
+cd Calculator-rs
 cargo test --locked
 cargo build --release --locked
 ```
 
-On Windows, you can package the release binary, portable ZIP, self-extracting Rust installer, and SHA-256 checksums into `dist/`:
+On Windows, package the standalone binary, portable ZIP, self-extracting Rust installer, and `SHA256SUMS` into `dist/`:
 
 ```powershell
-./scripts/package.ps1
+pwsh -NoProfile -File scripts/package.ps1
 ```
 
-Additional guides live under [docs/](docs/): [User Guide](docs/USER_GUIDE.md), [Architecture](docs/ARCHITECTURE.md), [Formulas](docs/FORMULAS.md), [History & Backups](docs/HISTORY.md), [Installation](docs/INSTALLATION.md), [Updates](docs/UPDATES.md), and [Releasing](docs/RELEASING.md).
+### Check your change
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --all-targets --locked
+```
+
+Use `--locked` so CI and local builds stay 100% deterministic.
 
 ---
 
-## Behavior & Privacy Notes
+## Forking calculator-rs
 
-- **Offline first** — Calculations, history, formulas, and math notes stay on your machine under your app data directory (`app.ron`). The only external network requests are optional silent exchange-rate refreshes from `api.frankfurter.dev` at launch (falling back cleanly to bundled rates when offline) and user-requested GitHub avatar/update checks.
-- **Calculator key & themed icon** — Assigning the calculator key writes only the current user's `AppKey\18` registry mapping and preserves any previous target so it can be restored later; some vendor keyboards handle launch keys in firmware or companion drivers instead of Windows `AppKey`. Dynamic taskbar icons recolor automatically from your selected seed color; Windows Explorer/taskbar icon caches may refresh on next sign-in or restart.
-- **Verified self-updates & releases** — Release builds check `darshan-gowdaa/Calculator-rs` GitHub Releases (when manually triggered or opted in), verify `SHA256SUMS` and executable `--version` output before staging, and preserve the previous binary for one-click rollback.
+Forks are welcome — that is what open source is for. Just keep two simple things in mind:
 
----
-
-## Star History
-
-<a href="https://www.star-history.com/?repos=darshan-gowdaa%2FCalculator-rs&type=date&legend=top-left">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=darshan-gowdaa/Calculator-rs&type=date&theme=dark&legend=top-left" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=darshan-gowdaa/Calculator-rs&type=date&legend=top-left" />
-    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=darshan-gowdaa/Calculator-rs&type=date&legend=top-left" />
-  </picture>
-</a>
+- **Keep attribution.** Retain the MIT copyright notice in [LICENSE](LICENSE) and third-party notices under [licenses/](licenses/).
+- **Keep it honest.** If you redistribute builds, update `REPOSITORY` in `src/updater.rs` to point to your own release repository so self-update never points to the wrong fork.
 
 ## License
 
-Licensed under the MIT License. See [LICENSE](LICENSE) and [licenses/](licenses/) for third-party notices.
+Licensed under the MIT License. Created and maintained by [Darshan Gowda G S](https://github.com/darshan-gowdaa) ([darshan-gowdaa.tech](https://www.darshan-gowdaa.tech/)). See [LICENSE](LICENSE) and [licenses/](licenses/) for full legal notices.

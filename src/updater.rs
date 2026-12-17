@@ -140,6 +140,10 @@ impl Fetch for GitHub {
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "public updater API takes Release metadata by value"
+)]
 pub fn plan_release(release: Release, current: &str) -> Result<Option<UpdatePlan>, String> {
     let current = Version::parse(current).map_err(|_| "Invalid current version")?;
     let tag = release.tag_name.clone();

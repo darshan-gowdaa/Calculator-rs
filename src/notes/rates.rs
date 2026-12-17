@@ -13,12 +13,18 @@ pub struct Rates {
 
 impl Rates {
     pub fn load(cache: Option<&str>) -> Self {
-        let bundled = Self::parse(include_str!("../../assets/frankfurter.json"))
-            .expect("valid bundled reference rates");
-        cache
-            .and_then(Self::parse)
-            .filter(|r| r.date >= bundled.date)
-            .unwrap_or(bundled)
+        if let Some(parsed) = cache.and_then(Self::parse) {
+            let bundled_date = include_str!("../../assets/frankfurter.json")
+                .split("\"date\":\"")
+                .nth(1)
+                .and_then(|s| s.split('"').next())
+                .unwrap_or("2026-01-01");
+            if parsed.date.as_str() >= bundled_date {
+                return parsed;
+            }
+        }
+        Self::parse(include_str!("../../assets/frankfurter.json"))
+            .expect("valid bundled reference rates")
     }
 
     pub fn date(&self) -> &str {

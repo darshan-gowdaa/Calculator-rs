@@ -37,12 +37,12 @@ fn system_high_contrast() -> bool {
         dwFlags: 0,
         lpszDefaultScheme: std::ptr::null_mut(),
     };
-    // The structure is sized and writable as required by SystemParametersInfoW.
+    // SAFETY: The structure is sized and writable as required by SystemParametersInfoW.
     let ok = unsafe {
         SystemParametersInfoW(
             SPI_GETHIGHCONTRAST,
             settings.cbSize,
-            (&mut settings as *mut HIGHCONTRASTW).cast(),
+            (&raw mut settings).cast(),
             0,
         )
     };
@@ -55,14 +55,9 @@ fn system_reduced_motion() -> bool {
         SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW,
     };
     let mut enabled = 0i32;
-    // The API writes a BOOL to the supplied pointer.
+    // SAFETY: The API writes a BOOL to the supplied pointer.
     let ok = unsafe {
-        SystemParametersInfoW(
-            SPI_GETCLIENTAREAANIMATION,
-            0,
-            (&mut enabled as *mut i32).cast(),
-            0,
-        )
+        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut enabled).cast(), 0)
     };
     ok == 0 || enabled == 0
 }

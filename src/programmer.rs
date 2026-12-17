@@ -50,16 +50,16 @@ impl Word {
     pub fn signed_value(self, pattern: u64) -> i128 {
         let pattern = pattern & self.mask();
         if self.signed && pattern >> (self.bits - 1) & 1 == 1 {
-            pattern as i128 - (1i128 << self.bits)
+            i128::from(pattern) - (1i128 << self.bits)
         } else {
-            pattern as i128
+            i128::from(pattern)
         }
     }
     fn range(self) -> (i128, i128) {
         if self.signed {
             (-(1i128 << (self.bits - 1)), (1i128 << (self.bits - 1)) - 1)
         } else {
-            (0, self.mask() as i128)
+            (0, i128::from(self.mask()))
         }
     }
     fn range_error(self) -> String {

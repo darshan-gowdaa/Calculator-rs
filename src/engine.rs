@@ -943,8 +943,8 @@ impl Evaluator<'_> {
                 let (y, m, d) = dates::to_ymd(date(&values[0])?);
                 Ok(Value::exact(Decimal::from(match name {
                     "year" => y,
-                    "month" => m as i64,
-                    _ => d as i64,
+                    "month" => i64::from(m),
+                    _ => i64::from(d),
                 })))
             }
             "weekday" => Ok(Value::exact(Decimal::from(dates::weekday(date(
@@ -1167,7 +1167,7 @@ fn significant(n: Decimal, digits: u32) -> Decimal {
     } else {
         0
     };
-    let places = digits as i64 - integer_digits + leading_zeros;
+    let places = i64::from(digits) - integer_digits + leading_zeros;
     if places >= 0 {
         n.round_dp_with_strategy(
             places.min(28) as u32,

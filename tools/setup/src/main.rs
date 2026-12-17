@@ -103,6 +103,7 @@ fn to_wide(s: &str) -> Vec<u16> {
 fn msg_box(title: &str, body: &str, flags: u32) -> i32 {
     let t = to_wide(title);
     let b = to_wide(body);
+    // SAFETY: `b` and `t` are valid NUL-terminated UTF-16 slices outliving the call.
     unsafe {
         MessageBoxW(
             None,
@@ -153,13 +154,17 @@ fn read_trailer_payload(exe: &Path) -> Result<(u64, Vec<u8>), String> {
     if &footer[8..16] != TRAILER_MAGIC {
         return Err("Installer payload signature not found.".into());
     }
-    let len = u64::from_le_bytes(footer[0..8].try_into().unwrap());
+    let len_bytes: [u8; 8] = footer[0..8]
+        .try_into()
+        .map_err(|_| "Corrupted installer payload header")?;
+    let len = u64::from_le_bytes(len_bytes);
     let payload_offset = total
         .checked_sub(16 + len)
         .ok_or("Corrupted installer payload length")?;
     file.seek(SeekFrom::Start(payload_offset))
         .map_err(|e| e.to_string())?;
-    let mut compressed = vec![0u8; len as usize];
+    let compressed_len = usize::try_from(len).map_err(|_| "Installer payload too large")?;
+    let mut compressed = vec![0u8; compressed_len];
     file.read_exact(&mut compressed)
         .map_err(|e| e.to_string())?;
     let mut decoder = ZlibDecoder::new(&compressed[..]);
@@ -178,21 +183,17 @@ fn read_u16(buf: &mut &[u8]) -> Result<u16, String> {
 }
 
 fn read_u32(buf: &mut &[u8]) -> Result<u32, String> {
-    if buf.len() < 4 {
-        return Err("Truncated bundle count".into());
-    }
-    let val = u32::from_le_bytes(buf[..4].try_into().unwrap());
-    *buf = &buf[4..];
-    Ok(val)
+    let (&head, rest) = buf.split_first_chunk::<4>().ok_or("Truncated bundle count")?;
+    *buf = rest;
+    Ok(u32::from_le_bytes(head))
 }
 
 fn read_u64(buf: &mut &[u8]) -> Result<u64, String> {
-    if buf.len() < 8 {
-        return Err("Truncated bundle file size".into());
-    }
-    let val = u64::from_le_bytes(buf[..8].try_into().unwrap());
-    *buf = &buf[8..];
-    Ok(val)
+    let (&head, rest) = buf
+        .split_first_chunk::<8>()
+        .ok_or("Truncated bundle file size")?;
+    *buf = rest;
+    Ok(u64::from_le_bytes(head))
 }
 
 fn extract_bundle(
@@ -221,7 +222,8 @@ fn extract_bundle(
         }
         let rel = std::str::from_utf8(&cur[..path_len]).map_err(|_| "Invalid UTF-8 path")?;
         cur = &cur[path_len..];
-        let size = read_u64(&mut cur)? as usize;
+        let raw_size = read_u64(&mut cur)?;
+        let size = usize::try_from(raw_size).map_err(|_| "Bundle entry exceeds address space")?;
         if cur.len() < size {
             return Err("Truncated entry data".into());
         }
@@ -258,41 +260,50 @@ fn create_shortcut(
     if let Some(parent) = lnk_path.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    unsafe {
-        let hr = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        let result = (|| -> Result<(), String> {
-            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)
-                .map_err(|e| e.to_string())?;
-            link.SetPath(&HSTRING::from(target_exe.as_os_str()))
-                .map_err(|e| e.to_string())?;
-            link.SetWorkingDirectory(&HSTRING::from(working_dir.as_os_str()))
-                .map_err(|e| e.to_string())?;
-            link.SetDescription(&HSTRING::from("calculator-rs"))
-                .map_err(|e| e.to_string())?;
-            if icon_path.exists() {
-                link.SetIconLocation(&HSTRING::from(icon_path.as_os_str()), 0)
-                    .map_err(|e| e.to_string())?;
+    struct ComInit(bool);
+    impl Drop for ComInit {
+        fn drop(&mut self) {
+            if self.0 {
+                // SAFETY: balances successful `CoInitializeEx` on this thread.
+                unsafe { CoUninitialize() };
             }
-            if let Ok(store) = link.cast::<IPropertyStore>() {
-                let value = PROPVARIANT::from(APP_USER_MODEL_ID);
-                let _ = store.SetValue(&PKEY_APP_USER_MODEL_ID, &value);
-                let _ = store.Commit();
-            }
-            let persist: IPersistFile = link.cast().map_err(|e| e.to_string())?;
-            persist
-                .Save(&HSTRING::from(lnk_path.as_os_str()), true)
-                .map_err(|e| e.to_string())?;
-            Ok(())
-        })();
-        if hr.is_ok() {
-            CoUninitialize();
         }
-        result
     }
+    // SAFETY: initializes COM apartment cleanly on this thread and balances via `ComInit`.
+    let hr = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+    let _com_guard = ComInit(hr.is_ok());
+    // SAFETY: `ShellLink` CLSID creates an in-process COM `IShellLinkW` instance.
+    let link: IShellLinkW = unsafe { CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER) }
+        .map_err(|e| e.to_string())?;
+    // SAFETY: `link` is a valid initialized `IShellLinkW` COM interface.
+    unsafe { link.SetPath(&HSTRING::from(target_exe.as_os_str())) }.map_err(|e| e.to_string())?;
+    // SAFETY: `link` is a valid initialized `IShellLinkW` COM interface.
+    unsafe { link.SetWorkingDirectory(&HSTRING::from(working_dir.as_os_str())) }
+        .map_err(|e| e.to_string())?;
+    // SAFETY: `link` is a valid initialized `IShellLinkW` COM interface.
+    unsafe { link.SetDescription(&HSTRING::from("calculator-rs")) }.map_err(|e| e.to_string())?;
+    if icon_path.exists() {
+        // SAFETY: `link` is a valid initialized `IShellLinkW` COM interface.
+        unsafe { link.SetIconLocation(&HSTRING::from(icon_path.as_os_str()), 0) }
+            .map_err(|e| e.to_string())?;
+    }
+    if let Ok(store) = link.cast::<IPropertyStore>() {
+        let value = PROPVARIANT::from(APP_USER_MODEL_ID);
+        // SAFETY: `store` is a valid COM `IPropertyStore` interface and `value` is initialized.
+        let _ = unsafe { store.SetValue(&PKEY_APP_USER_MODEL_ID, &value) };
+        // SAFETY: `store` is a valid COM `IPropertyStore` interface.
+        let _ = unsafe { store.Commit() };
+    }
+    let persist: IPersistFile = link.cast().map_err(|e| e.to_string())?;
+    // SAFETY: `persist` is a valid `IPersistFile` interface and path HSTRING outlives call.
+    unsafe { persist.Save(&HSTRING::from(lnk_path.as_os_str()), true) }
+        .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 fn broadcast_env_change() {
     let env_wide = to_wide("Environment");
+    // SAFETY: `env_wide` is NUL-terminated UTF-16 valid across synchronous `SendMessageTimeoutW`.
     unsafe {
         let _ = SendMessageTimeoutW(
             windows::Win32::Foundation::HWND(0xffff as _),

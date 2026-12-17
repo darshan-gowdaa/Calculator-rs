@@ -14,7 +14,7 @@ categories = ["mathematics", "gui"]
 default-run = "calculator-rs"
 
 [dependencies]
-gpui = { version = "=0.2.2", features = ["runtime_shaders"] }
+gpui = "=0.2.2"
 gpui-component = "=0.5.1"
 directories = "6"
 ron = "0.12"
@@ -23,11 +23,11 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 semver = "1"
 sha2 = "0.11"
-ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "_ring", "platform-verifier"] }
 tempfile = "3"
 rfd = "0.18.0"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "ico"] }
-gpui-kit-material-color = { version = "0.1.1", features = ["dynamic"] }
+gpui-kit-material-color = { version = "0.1.1", default-features = false, features = ["dynamic"] }
 
 [target.'cfg(unix)'.dependencies]
 # GPUI 0.2.2 brings in xattr 0.2, which still uses Linux's old ENOATTR alias.
@@ -50,6 +50,31 @@ gpui = { version = "=0.2.2", features = ["test-support"] }
 # maintenance release, whose grid dependency includes the overflow fix.
 taffy = { path = "compat/taffy" }
 
+[lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+elided_lifetimes_in_paths = "allow"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+panic_in_result_fn = "warn"
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+undocumented_unsafe_blocks = "warn"
+multiple_unsafe_ops_per_block = "warn"
+string_add = "warn"
+wildcard_imports = "warn"
+dbg_macro = "warn"
+todo = "warn"
+cast_lossless = "warn"
+borrow_as_ptr = "warn"
+needless_pass_by_value = "warn"
+assigning_clones = "warn"
+clone_on_ref_ptr = "warn"
+redundant_clone = "warn"
+rc_buffer = "warn"
+
 [profile.dev]
 # Keep useful backtraces without embedding dependency debug information.
 debug = "line-tables-only"
@@ -59,5 +84,10 @@ debug = false
 
 [profile.release]
 opt-level = 3
-lto = "thin"
-strip = true
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+
+[profile.release.package."*"]
+opt-level = "z"

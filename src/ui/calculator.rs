@@ -1,13 +1,17 @@
 use super::{
     app::{Calc, Panel},
-    theme::*,
+    theme::{column, icon, row},
 };
 use calculator_rs::{
     dates,
     engine::{self, Angle, Value},
     history, i18n, model,
 };
-use gpui::{prelude::*, *};
+use gpui::prelude::*;
+use gpui::{
+    Animation, AnimationExt, AnyElement, App, ClipboardItem, Context, Div, FontWeight, IntoElement,
+    PromptButton, PromptLevel, Result, Rgba, SharedString, Window, div, px, rems, rgba, size, svg,
+};
 use gpui_component::input::Backspace;
 
 /// The fraction line shown under the result: `"= 1/8"`, or `"= 5/3 = 1 2/3"`
@@ -25,6 +29,12 @@ fn fraction_text(value: Value) -> Option<String> {
     })
 }
 
+#[derive(Clone)]
+pub(super) struct PreviewCache {
+    key: (String, Angle, u64),
+    result: Result<Value, engine::CalcError>,
+}
+
 impl Calc {
     pub fn preview(&self, cx: &App) -> Result<Value, engine::CalcError> {
         let input = self.expression.read(cx).value();
@@ -35,7 +45,20 @@ impl Calc {
                 approximate: context.ans_approximate,
             });
         }
-        self.notebook.evaluate(&input).map(|(_, value)| value)
+        let angle = self.notebook.angle;
+        if let Some(cached) = self.preview_cache.borrow().as_ref()
+            && cached.key.0 == input.as_ref()
+            && cached.key.1 == angle
+            && cached.key.2 == self.vars_revision
+        {
+            return cached.result.clone();
+        }
+        let result = self.notebook.evaluate(&input).map(|(_, value)| value);
+        *self.preview_cache.borrow_mut() = Some(PreviewCache {
+            key: (input.to_string(), angle, self.vars_revision),
+            result: result.clone(),
+        });
+        result
     }
 
     pub fn calculate(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -48,6 +71,7 @@ impl Calc {
         if let Err(error) = self.notebook.calculate(&input) {
             self.notice = Some(error.message);
         } else {
+            self.vars_revision = self.vars_revision.wrapping_add(1);
             let completed = model::complete_brackets(&input).into_owned();
             if completed != input.as_ref() {
                 Self::set(&self.expression, completed.clone(), window, cx);
@@ -501,6 +525,7 @@ impl Calc {
                                                     .ok()
                                                     .and_then(|handle| match handle.as_raw() {
                                                         RawWindowHandle::Win32(handle) => Some(
+                                                            // SAFETY: `handle` is the live Win32 HWND for this Window.
                                                             unsafe {
                                                                 SetWindowPos(
                                                                     handle.hwnd.get() as _,

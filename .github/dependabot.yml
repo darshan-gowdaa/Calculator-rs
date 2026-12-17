@@ -6,9 +6,13 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     ignore:
-      # ureq >= 3.6 switches default TLS backend to aws-lc-rs/aws-lc-sys (needs cmake).
+      # ureq >= 3.5/3.6 pulls aws-lc-rs/aws-lc-sys (requires cmake on ARM runners).
       - dependency-name: ureq
-        versions: [">= 3.6.0"]
+        versions: [">= 3.5.0"]
+      # Pinned for GPUI 0.2.2 compatibility and xattr ENOATTR builds on Linux.
+      - dependency-name: gpui
+      - dependency-name: gpui-component
+      - dependency-name: libc
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -3,15 +3,18 @@ fn main() {
     {
         use std::{env, fs, path::PathBuf};
         println!("cargo:rerun-if-changed=assets/calculator-rs.ico");
-        let icon = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap())
-            .join("assets/calculator-rs.ico");
+        let icon = PathBuf::from(
+            env::var_os("CARGO_MANIFEST_DIR").expect("Cargo sets CARGO_MANIFEST_DIR"),
+        )
+        .join("assets/calculator-rs.ico");
         let icon = icon
             .to_str()
             .expect("UTF-8 resource path")
             .replace('\\', "/");
         let version = env!("CARGO_PKG_VERSION");
         let numbers = version.replace('.', ",");
-        let rc = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("calculator-rs.rc");
+        let rc = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"))
+            .join("calculator-rs.rc");
         fs::write(
             &rc,
             format!(

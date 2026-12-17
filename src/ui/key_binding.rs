@@ -17,7 +17,10 @@ impl CalcKeyProbe {
 mod platform {
     use super::CalcKeyProbe;
     use std::{io, path::Path};
-    use winreg::{RegKey, enums::*};
+    use winreg::{
+        RegKey,
+        enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE},
+    };
 
     const KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\AppKey\18";
     const OWNER: &str = r"Software\calculator-rs\Desktop";
@@ -101,35 +104,40 @@ mod platform {
         use windows_sys::Win32::Devices::HumanInterfaceDevice::{
             HIDP_BUTTON_CAPS, HIDP_CAPS, HidP_GetButtonCaps, HidP_GetCaps, HidP_Input,
         };
-        let mut caps: HIDP_CAPS = unsafe { std::mem::zeroed() };
-        if unsafe { HidP_GetCaps(preparsed.as_ptr() as _, &mut caps) } < 0 {
+        let mut caps = HIDP_CAPS::default();
+        // SAFETY: `preparsed` is a valid preparsed-data buffer and `caps` is writable stack storage.
+        let status = unsafe { HidP_GetCaps(preparsed.as_ptr() as _, &raw mut caps) };
+        if status < 0 {
             return false;
         }
-        let count = caps.NumberInputButtonCaps as usize;
+        let count = usize::from(caps.NumberInputButtonCaps);
         if count == 0 {
             return false;
         }
-        let mut btn_caps: Vec<HIDP_BUTTON_CAPS> = vec![unsafe { std::mem::zeroed() }; count];
+        let mut btn_caps = vec![HIDP_BUTTON_CAPS::default(); count];
         let mut len = caps.NumberInputButtonCaps;
-        if unsafe {
+        // SAFETY: `btn_caps` holds `count` writable elements and `preparsed` outlives the call.
+        let btn_status = unsafe {
             HidP_GetButtonCaps(
                 HidP_Input,
                 btn_caps.as_mut_ptr(),
-                &mut len,
+                &raw mut len,
                 preparsed.as_ptr() as _,
             )
-        } < 0
-        {
+        };
+        if btn_status < 0 {
             return false;
         }
-        btn_caps.iter().take(len as usize).any(|cap| {
+        btn_caps.iter().take(usize::from(len)).any(|cap| {
             if cap.UsagePage != HID_USAGE_PAGE_CONSUMER {
                 return false;
             }
             if cap.IsRange {
+                // SAFETY: `cap.IsRange` selects the `Range` union variant.
                 let range = unsafe { cap.Anonymous.Range };
                 (range.UsageMin..=range.UsageMax).contains(&HID_USAGE_AL_CALCULATOR)
             } else {
+                // SAFETY: `!cap.IsRange` selects the `NotRange` union variant.
                 let single = unsafe { cap.Anonymous.NotRange };
                 single.Usage == HID_USAGE_AL_CALCULATOR
             }
@@ -143,16 +151,16 @@ mod platform {
         };
         let mut count = 0u32;
         let entry_size = std::mem::size_of::<RAWINPUTDEVICELIST>() as u32;
-        if unsafe { GetRawInputDeviceList(std::ptr::null_mut(), &mut count, entry_size) }
-            == u32::MAX
-            || count == 0
-        {
+        // SAFETY: null pointer queries the raw input device count into `count`.
+        let res =
+            unsafe { GetRawInputDeviceList(std::ptr::null_mut(), &raw mut count, entry_size) };
+        if res == u32::MAX || count == 0 {
             return (0, false);
         }
-        let mut devices: Vec<RAWINPUTDEVICELIST> =
-            vec![unsafe { std::mem::zeroed() }; count as usize];
+        let mut devices = vec![RAWINPUTDEVICELIST::default(); count as usize];
+        // SAFETY: `devices` has space for `count` `RAWINPUTDEVICELIST` entries.
         let written =
-            unsafe { GetRawInputDeviceList(devices.as_mut_ptr(), &mut count, entry_size) };
+            unsafe { GetRawInputDeviceList(devices.as_mut_ptr(), &raw mut count, entry_size) };
         if written == u32::MAX {
             return (0, false);
         }
@@ -171,44 +179,49 @@ mod platform {
                 ..Default::default()
             };
             let mut info_size = info.cbSize;
+            // SAFETY: `info` is sized with `cbSize` and writable for `RIDI_DEVICEINFO`.
             let res = unsafe {
                 GetRawInputDeviceInfoW(
                     device.hDevice,
                     RIDI_DEVICEINFO,
-                    (&mut info as *mut RID_DEVICE_INFO).cast(),
-                    &mut info_size,
+                    (&raw mut info).cast(),
+                    &raw mut info_size,
                 )
             };
             if res == u32::MAX {
                 continue;
             }
+            // SAFETY: `device.dwType == RIM_TYPEHID` guarantees the `hid` union variant is active.
             let hid = unsafe { info.Anonymous.hid };
             if hid.usUsagePage != HID_USAGE_PAGE_CONSUMER {
                 continue;
             }
             let mut pp_size = 0u32;
+            // SAFETY: null buffer queries preparsed byte length into `pp_size`.
             unsafe {
                 GetRawInputDeviceInfoW(
                     device.hDevice,
                     RIDI_PREPARSEDDATA,
                     std::ptr::null_mut(),
-                    &mut pp_size,
+                    &raw mut pp_size,
                 );
             }
             if pp_size == 0 {
                 continue;
             }
             let mut preparsed = vec![0u8; pp_size as usize];
+            // SAFETY: `preparsed` has `pp_size` allocated writable bytes.
             let got = unsafe {
                 GetRawInputDeviceInfoW(
                     device.hDevice,
                     RIDI_PREPARSEDDATA,
                     preparsed.as_mut_ptr().cast(),
-                    &mut pp_size,
+                    &raw mut pp_size,
                 )
             };
-            let got = got as usize;
-            if (1..=preparsed.len()).contains(&got) && has_hid_calculator_button(&preparsed[..got])
+            if let Some(slice) = preparsed.get(..got as usize)
+                && !slice.is_empty()
+                && has_hid_calculator_button(slice)
             {
                 hid_calc = true;
             }

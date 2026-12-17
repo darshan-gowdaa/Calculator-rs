@@ -1,6 +1,15 @@
-use super::{storage::Storage, theme::*};
+use super::{
+    storage::Storage,
+    theme::{DEFAULT_SEED, Palette, column, icon, row},
+};
 use calculator_rs::{formulas, i18n::Language, model::Notebook, plot, programmer, units};
-use gpui::{prelude::*, *};
+use gpui::prelude::*;
+use gpui::{
+    AnimationExt, App, Application, AssetSource, Bounds, Context, Div, ElementId, Entity,
+    FocusHandle, FontWeight, IntoElement, KeyDownEvent, Pixels, Point, Render, RenderImage, Result,
+    Rgba, SharedString, Size, Stateful, Task, TitlebarOptions, Window, WindowAppearance,
+    WindowBounds, WindowOptions, div, px, rems, size,
+};
 use gpui_component::{
     Root, Theme,
     input::{Input, InputEvent, InputState},
@@ -102,8 +111,8 @@ pub(super) struct Calc {
     pub focus: FocusHandle,
     pub expression: Entity<InputState>,
     pub search: Entity<InputState>,
-    pub color_input: Entity<InputState>,
-    pub date_inputs: [Entity<InputState>; 5],
+    pub color_input: Option<Entity<InputState>>,
+    pub date_inputs: Option<[Entity<InputState>; 5]>,
     pub currency: [String; 2],
     pub always_on_top: bool,
     #[cfg(windows)]
@@ -116,19 +125,25 @@ pub(super) struct Calc {
     pub welcome_revision: usize,
     pub blob_step: usize,
     pub key_probe: super::key_binding::CalcKeyProbe,
-    pub author_avatar: Option<Vec<std::sync::Arc<RenderImage>>>,
+    pub author_avatar: Option<std::sync::Arc<[std::sync::Arc<RenderImage>]>>,
     pub avatar_fetching: bool,
+    pub rollback_ready: Option<bool>,
+    pub vars_revision: u64,
+    pub(super) preview_cache: std::cell::RefCell<Option<super::calculator::PreviewCache>>,
+    pub(super) graph_cache: std::cell::RefCell<Option<super::workspaces::GraphCache>>,
     pub narrow_layout: bool,
     pub key_flash: Option<(&'static str, usize)>,
     pub(super) key_flash_seq: usize,
     pub(super) key_flash_task: Option<Task<()>>,
     last_save_error: Option<String>,
-    notice_timer: Option<(String, std::time::Instant)>,
-    pub convert: Entity<InputState>,
-    pub integer: Entity<InputState>,
-    pub operand: Entity<InputState>,
-    pub plots: [Entity<InputState>; 3],
-    pub formula_search: Entity<InputState>,
+    notice_timer: Option<String>,
+    notice_task: Option<Task<()>>,
+    save_task: Option<Task<()>>,
+    pub convert: Option<Entity<InputState>>,
+    pub integer: Option<Entity<InputState>>,
+    pub operand: Option<Entity<InputState>>,
+    pub plots: Option<[Entity<InputState>; 3]>,
+    pub formula_search: Option<Entity<InputState>>,
     pub formula_inputs: Vec<Entity<InputState>>,
     pub formula_values: std::collections::BTreeMap<String, Vec<String>>,
     pub draft_form: Option<super::formulas::DraftForm>,
@@ -178,6 +193,7 @@ fn set_app_user_model_id() {
         .encode_wide()
         .chain(Some(0))
         .collect();
+    // SAFETY: `wide` is NUL-terminated UTF-16 valid for the call.
     unsafe {
         let _ =
             windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(wide.as_ptr());
@@ -188,7 +204,7 @@ pub(super) fn run(args: Vec<String>) -> Result<()> {
     #[cfg(windows)]
     set_app_user_model_id();
     let outcome = std::rc::Rc::new(std::cell::RefCell::new(Ok(())));
-    let startup = outcome.clone();
+    let startup = std::rc::Rc::clone(&outcome);
     Application::new().with_assets(Assets).run(move |cx| {
         gpui_component::init(cx);
         if cx
@@ -289,7 +305,9 @@ impl Calc {
                 let _ = notebook.calculate(expr);
                 committed = Some(expr.to_owned());
             }
-            notebook.entries[0].pinned = true;
+            if let Some(first) = notebook.entries.first_mut() {
+                first.pinned = true;
+            }
         }
         let page = Page::ALL
             .into_iter()
@@ -315,17 +333,15 @@ impl Calc {
                 .unwrap_or(64),
             signed: notebook.programmer_signed,
         };
-        let plot_values = notebook
-            .plots
-            .clone()
-            .unwrap_or_else(|| ["sin(x)".into(), String::new(), String::new()]);
         let formula_id = notebook.formula_selected.clone().unwrap_or_default();
+        let demo_flag = has("--demo");
         let show_welcome = has("--welcome") || (!isolated && !notebook.welcome_seen);
         let key_probe = if show_welcome || has("--settings") {
             super::key_binding::probe()
         } else {
             Default::default()
         };
+        let notes = super::notes::Editor::new(&mut notebook, demo_flag);
         let mut app = Self {
             expression: Self::input(
                 Field::Expression,
@@ -335,23 +351,8 @@ impl Calc {
                 cx,
             ),
             search: Self::input(Field::Search, "", "Search history", window, cx),
-            color_input: Self::input(
-                Field::Color,
-                &format!("#{:06X}", notebook.color_seed.unwrap_or(DEFAULT_SEED)),
-                "#0078D4",
-                window,
-                cx,
-            ),
-            date_inputs: std::array::from_fn(|i| {
-                let today = calculator_rs::dates::format(calculator_rs::dates::today(), false);
-                Self::input(
-                    Field::Date,
-                    if i < 2 { &today } else { "0" },
-                    "",
-                    window,
-                    cx,
-                )
-            }),
+            color_input: None,
+            date_inputs: None,
             currency: ["USD".into(), "EUR".into()],
             always_on_top: false,
             #[cfg(windows)]
@@ -366,33 +367,25 @@ impl Calc {
             key_probe,
             author_avatar: None,
             avatar_fetching: false,
+            rollback_ready: None,
+            vars_revision: 0,
+            preview_cache: std::cell::RefCell::new(None),
+            graph_cache: std::cell::RefCell::new(None),
             narrow_layout: false,
             key_flash: None,
             key_flash_seq: 0,
             key_flash_task: None,
             last_save_error: None,
             notice_timer: None,
-            convert: Self::input(Field::Convert, "1", "Value", window, cx),
-            integer: Self::input(
-                Field::Integer,
-                if has("--demo") { "255" } else { "0" },
-                "Value",
-                window,
-                cx,
-            ),
-            operand: Self::input(Field::Operand, "1", "Value", window, cx),
-            plots: std::array::from_fn(|i| {
-                Self::input(
-                    Field::Plot(i),
-                    &plot_values[i],
-                    ["sin(x)", "cos(x)", "x/2"][i],
-                    window,
-                    cx,
-                )
-            }),
-            formula_search: Self::input(Field::FormulaSearch, "", "Search formulas", window, cx),
+            notice_task: None,
+            save_task: None,
+            convert: None,
+            integer: None,
+            operand: None,
+            plots: None,
+            formula_search: None,
             focus: cx.focus_handle(),
-            notes: super::notes::Editor::new(&mut notebook, has("--demo"), window, cx),
+            notes,
             storage,
             notebook,
             page,
@@ -428,10 +421,7 @@ impl Calc {
             shortcut_capture: None,
             screenshot,
         };
-        if app.formula().is_none() {
-            app.formula_id = formulas::builtins()[0].id.clone();
-        }
-        app.reset_formula_inputs(window, cx);
+        app.ensure_active_inputs(window, cx);
         app.update_palette(window, cx);
         app.refresh_rates_on_launch(cx);
         app.focus_page(window, cx);
@@ -440,24 +430,110 @@ impl Calc {
             cx.notify();
         })
         .detach();
+        cx.observe_window_activation(window, |app, window, cx| {
+            app.refresh_accessibility(window, cx);
+        })
+        .detach();
         cx.on_app_quit(|app, _| {
             app.save();
             std::future::ready(())
         })
         .detach();
-        cx.spawn_in(window, async move |this, cx| {
-            loop {
-                cx.background_executor().timer(Duration::from_secs(1)).await;
-                if this
-                    .update_in(cx, |app, window, cx| app.tick(window, cx))
-                    .is_err()
-                {
-                    break;
+        if app.screenshot.is_some() {
+            cx.spawn_in(window, async move |this, cx| {
+                cx.background_executor()
+                    .timer(Duration::from_millis(60))
+                    .await;
+                let _ = this.update_in(cx, |app, window, cx| app.capture_screenshot(window, cx));
+            })
+            .detach();
+        }
+        app
+    }
+
+    pub(super) fn ensure_active_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match (self.panel, self.page) {
+            (Panel::Settings, _) if self.color_input.is_none() => {
+                self.color_input = Some(Self::input(
+                    Field::Color,
+                    &format!("#{:06X}", self.notebook.color_seed.unwrap_or(DEFAULT_SEED)),
+                    "#0078D4",
+                    window,
+                    cx,
+                ));
+            }
+            (Panel::Updates, _) if self.rollback_ready.is_none() => {
+                self.rollback_ready = Some(
+                    calculator_rs::updater::running_executable()
+                        .is_ok_and(|exe| calculator_rs::updater::previous_path(&exe).is_file()),
+                );
+            }
+            (Panel::Workspace, Page::Dates) if self.date_inputs.is_none() => {
+                let today = calculator_rs::dates::format(calculator_rs::dates::today(), false);
+                self.date_inputs = Some(std::array::from_fn(|i| {
+                    Self::input(
+                        Field::Date,
+                        if i < 2 { &today } else { "0" },
+                        "",
+                        window,
+                        cx,
+                    )
+                }));
+            }
+            (Panel::Workspace, Page::Converter | Page::Currency) if self.convert.is_none() => {
+                self.convert = Some(Self::input(Field::Convert, "1", "Value", window, cx));
+            }
+            (Panel::Workspace, Page::Programmer)
+                if self.integer.is_none() || self.operand.is_none() =>
+            {
+                if self.integer.is_none() {
+                    let initial = if self.isolated { "255" } else { "0" };
+                    self.integer = Some(Self::input(Field::Integer, initial, "Value", window, cx));
+                }
+                if self.operand.is_none() {
+                    self.operand = Some(Self::input(Field::Operand, "1", "Value", window, cx));
                 }
             }
-        })
-        .detach();
-        app
+            (Panel::Workspace, Page::Graph) if self.plots.is_none() => {
+                let plot_values = self
+                    .notebook
+                    .plots
+                    .clone()
+                    .unwrap_or_else(|| ["sin(x)".into(), String::new(), String::new()]);
+                self.plots = Some(std::array::from_fn(|i| {
+                    Self::input(
+                        Field::Plot(i),
+                        &plot_values[i],
+                        ["sin(x)", "cos(x)", "x/2"][i],
+                        window,
+                        cx,
+                    )
+                }));
+            }
+            (Panel::Workspace, Page::Formulas) => {
+                if self.formula_search.is_none() {
+                    self.formula_search = Some(Self::input(
+                        Field::FormulaSearch,
+                        "",
+                        "Search formulas",
+                        window,
+                        cx,
+                    ));
+                }
+                if self.formula().is_none()
+                    && let Some(first) = formulas::builtins().first()
+                {
+                    self.formula_id.clone_from(&first.id);
+                }
+                if self.formula_inputs.is_empty() {
+                    self.reset_formula_inputs(window, cx);
+                }
+            }
+            (Panel::Workspace, Page::Notes) => {
+                self.notes.ensure_input(&mut self.notebook, window, cx);
+            }
+            _ => {}
+        }
     }
 
     pub fn input(
@@ -478,16 +554,19 @@ impl Calc {
         cx.subscribe_in(&entity, window, move |app, _, event, window, cx| {
             match event {
                 InputEvent::Change => {
-                    if let Field::Plot(i) = field {
+                    if let Field::Plot(i) = field
+                        && let Some(plot_inputs) = &app.plots
+                    {
+                        let next_plots = plot_inputs
+                            .each_ref()
+                            .map(|state| state.read(cx).value().to_string());
                         let plots = app
                             .notebook
                             .plots
                             .get_or_insert_with(|| [String::new(), String::new(), String::new()]);
-                        *plots = app
-                            .plots
-                            .each_ref()
-                            .map(|state| state.read(cx).value().to_string());
+                        *plots = next_plots;
                         debug_assert!(i < plots.len());
+                        app.schedule_save(cx);
                     }
                     if field == Field::Expression
                         && app
@@ -561,6 +640,10 @@ impl Calc {
         self.notebook.language.text(text)
     }
 
+    pub fn s(&self, text: &'static str) -> SharedString {
+        SharedString::new_static(text)
+    }
+
     pub fn button(
         &self,
         id: impl Into<ElementId>,
@@ -594,7 +677,10 @@ impl Calc {
         self.control_toned(id, content, bg, border, fg, radius, cx, on_click)
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "explicit color tokens keep call sites concise"
+    )]
     pub(super) fn control_toned(
         &self,
         id: impl Into<ElementId>,
@@ -608,7 +694,7 @@ impl Calc {
     ) -> Stateful<Div> {
         let p = self.palette;
         let on_click = std::rc::Rc::new(on_click);
-        let keyboard = on_click.clone();
+        let keyboard = std::rc::Rc::clone(&on_click);
         row()
             .id(id)
             .focusable()
@@ -703,7 +789,7 @@ impl Calc {
                     .mt_2()
                     .child(column().gap_2().children(Page::ALL.map(|page| {
                         let active = self.page == page && self.panel == Panel::Workspace;
-                        let title = self.tr(page.title());
+                        let title = self.s(page.title());
                         let tooltip = title.clone();
                         self.control(
                             page.key(),
@@ -743,7 +829,7 @@ impl Calc {
                         ]
                         .map(|(panel, glyph, title)| {
                             let active = self.panel == panel;
-                            let title = self.tr(title);
+                            let title = self.s(title);
                             let tooltip = title.clone();
                             self.control(
                                 glyph,
@@ -784,20 +870,29 @@ impl Calc {
         if self.page != page || self.panel != Panel::Workspace {
             self.motion_revision = self.motion_revision.wrapping_add(1);
         }
+        if self.panel == Panel::Updates {
+            self.release_author_avatar(cx);
+        }
         self.page = page;
         self.notebook.workspace = page.key().into();
         self.panel = Panel::Workspace;
+        self.ensure_active_inputs(window, cx);
         self.focus_page(window, cx);
         self.save();
     }
 
     pub fn open_panel(&mut self, panel: Panel, window: &mut Window, cx: &mut Context<Self>) {
         self.motion_revision = self.motion_revision.wrapping_add(1);
-        self.panel = if self.panel == panel {
+        let next = if self.panel == panel {
             Panel::Workspace
         } else {
             panel
         };
+        if self.panel == Panel::Updates && next != Panel::Updates {
+            self.release_author_avatar(cx);
+        }
+        self.panel = next;
+        self.ensure_active_inputs(window, cx);
         if self.panel == Panel::Settings {
             self.key_probe = super::key_binding::probe();
         }
@@ -806,6 +901,16 @@ impl Calc {
         }
         self.shortcut_capture = None;
         self.focus_page(window, cx);
+    }
+
+    fn release_author_avatar(&mut self, cx: &mut App) {
+        if let Some(old) = self.author_avatar.take()
+            && std::sync::Arc::strong_count(&old) == 1
+        {
+            for frame in old.iter() {
+                cx.drop_image(std::sync::Arc::clone(frame), None);
+            }
+        }
     }
 
     pub(super) fn fetch_author_avatar(&mut self, cx: &mut Context<Self>) {
@@ -841,18 +946,17 @@ impl Calc {
             limits.max_alloc = Some(32 * 1024 * 1024);
             reader.limits(limits);
             let rgba = reader.decode().ok()?.into_rgba8();
-            Some(super::m3::bake_morph_avatar_frames(&rgba, 30, 144))
+            Some(std::sync::Arc::from(super::m3::bake_morph_avatar_frames(
+                &rgba, 30, 144,
+            )))
         });
         cx.spawn(async move |this, cx| {
             let frames = task.await;
             let _ = this.update(cx, |app, cx| {
                 app.avatar_fetching = false;
                 if let Some(frames) = frames {
-                    if let Some(old) = app.author_avatar.replace(frames) {
-                        for frame in old {
-                            cx.drop_image(frame, None);
-                        }
-                    }
+                    app.release_author_avatar(cx);
+                    app.author_avatar = Some(frames);
                     cx.notify();
                 }
             });
@@ -863,11 +967,11 @@ impl Calc {
     pub fn focus_page(&self, window: &mut Window, cx: &mut App) {
         let state = match (self.panel, self.page) {
             (Panel::Workspace, Page::Calculator) => Some(&self.expression),
-            (Panel::Workspace, Page::Converter) => Some(&self.convert),
-            (Panel::Workspace, Page::Notes) => Some(&self.notes.input),
-            (Panel::Workspace, Page::Programmer) => Some(&self.integer),
-            (Panel::Workspace, Page::Dates) => Some(&self.date_inputs[0]),
-            (Panel::Workspace, Page::Currency) => Some(&self.convert),
+            (Panel::Workspace, Page::Converter) => self.convert.as_ref(),
+            (Panel::Workspace, Page::Notes) => self.notes.input.as_ref(),
+            (Panel::Workspace, Page::Programmer) => self.integer.as_ref(),
+            (Panel::Workspace, Page::Dates) => self.date_inputs.as_ref().map(|inputs| &inputs[0]),
+            (Panel::Workspace, Page::Currency) => self.convert.as_ref(),
             (Panel::History, _) => Some(&self.search),
             _ => None,
         };
@@ -879,14 +983,21 @@ impl Calc {
     }
 
     pub(super) fn update_placeholders(&self, window: &mut Window, cx: &mut App) {
-        for (state, text) in [
-            (&self.search, "Search history"),
-            (&self.formula_search, "Search formulas"),
-            (&self.convert, "Value"),
-            (&self.integer, "Value"),
-            (&self.operand, "Value"),
-        ] {
-            let value = self.tr(text);
+        let mut pairs: Vec<(&Entity<InputState>, &str)> = vec![(&self.search, "Search history")];
+        if let Some(formula_search) = &self.formula_search {
+            pairs.push((formula_search, "Search formulas"));
+        }
+        if let Some(convert) = &self.convert {
+            pairs.push((convert, "Value"));
+        }
+        if let Some(integer) = &self.integer {
+            pairs.push((integer, "Value"));
+        }
+        if let Some(operand) = &self.operand {
+            pairs.push((operand, "Value"));
+        }
+        for (state, text) in pairs {
+            let value = self.s(text);
             state.update(cx, |state, cx| state.set_placeholder(value, window, cx));
         }
     }
@@ -952,6 +1063,7 @@ impl Calc {
     }
 
     pub fn save(&mut self) {
+        self.save_task = None;
         if let Some(storage) = &mut self.storage {
             match storage.save(&self.notebook) {
                 Ok(()) => self.last_save_error = None,
@@ -965,31 +1077,59 @@ impl Calc {
         }
     }
 
-    fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.save();
-        self.reduced_motion = super::system_reduced_motion();
-        if let Some(current) = &self.notice {
-            let now = std::time::Instant::now();
-            match &self.notice_timer {
-                Some((prev, started)) if prev == current => {
-                    if now.duration_since(*started) >= Duration::from_secs(4) {
-                        self.notice = None;
-                        self.notice_timer = None;
-                        cx.notify();
-                    }
-                }
-                _ => self.notice_timer = Some((current.clone(), now)),
-            }
-        } else {
+    pub(super) fn schedule_save(&mut self, cx: &mut Context<Self>) {
+        if self.storage.is_none() {
+            return;
+        }
+        self.save_task = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(2)).await;
+            let _ = this.update(cx, |app, cx| {
+                app.save();
+                app.sync_notice_timer(cx);
+            });
+        }));
+    }
+
+    fn sync_notice_timer(&mut self, cx: &mut Context<Self>) {
+        let Some(current) = self.notice.as_deref() else {
             self.notice_timer = None;
+            self.notice_task = None;
+            return;
+        };
+        if self.notice_timer.as_deref() == Some(current) && self.notice_task.is_some() {
+            return;
+        }
+        let message = current.to_owned();
+        self.notice_timer = Some(message.clone());
+        self.notice_task = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(4)).await;
+            let _ = this.update(cx, |app, cx| {
+                if app.notice.as_deref() == Some(message.as_str()) {
+                    app.notice = None;
+                    app.notice_timer = None;
+                    app.notice_task = None;
+                    cx.notify();
+                }
+            });
+        }));
+    }
+
+    fn refresh_accessibility(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mut changed = false;
+        let reduced = super::system_reduced_motion();
+        if self.reduced_motion != reduced {
+            self.reduced_motion = reduced;
+            changed = true;
         }
         if self.notebook.follow_system_theme
             && (self.palette == Palette::new(false, true)) != super::system_high_contrast()
         {
             self.update_palette(window, cx);
+            changed = true;
+        }
+        if changed {
             cx.notify();
         }
-        self.capture_screenshot(window, cx);
     }
 
     pub fn snackbar(&self, cx: &mut Context<Self>) -> Option<Div> {
@@ -1049,6 +1189,8 @@ impl Calc {
 
 impl Render for Calc {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_notice_timer(cx);
+        self.ensure_active_inputs(window, cx);
         let p = self.palette;
         let zoom = self.notebook.zoom();
         window.set_rem_size(px(15. * zoom));

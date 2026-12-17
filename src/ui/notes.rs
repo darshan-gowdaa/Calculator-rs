@@ -6,30 +6,37 @@ use calculator_rs::{
     model::Notebook,
     notes::{self, Line, Rates},
 };
-use gpui::{prelude::*, *};
+use gpui::prelude::*;
+use gpui::{
+    AnyElement, ClipboardItem, Context, Entity, FontWeight, IntoElement, Pixels, ScrollHandle,
+    Task, Window, div, point, px, relative, rems,
+};
 use gpui_component::{
     input::{InputEvent, InputState},
     tooltip::Tooltip,
 };
 use std::{collections::BTreeMap, time::Duration};
 
+#[derive(Clone)]
+struct SheetCache {
+    key: (usize, String, String, u64),
+    lines: std::rc::Rc<[Line]>,
+    running_sum: Option<(String, String)>,
+}
+
 pub(super) struct Editor {
-    pub input: Entity<InputState>,
+    pub input: Option<Entity<InputState>>,
     scroll: ScrollHandle,
     cursor: usize,
     // Pages are append-only. Retain the native edit history only for visited pages.
     inactive: BTreeMap<usize, (Entity<InputState>, ScrollHandle)>,
     pub(super) rates: Rates,
     pub(super) refresh: Option<Task<()>>,
+    sheet_cache: std::cell::RefCell<Option<SheetCache>>,
 }
 
 impl Editor {
-    pub fn new(
-        book: &mut Notebook,
-        demo: bool,
-        window: &mut Window,
-        cx: &mut Context<Calc>,
-    ) -> Self {
+    pub fn new(book: &mut Notebook, demo: bool) -> Self {
         if demo {
             *book.notes.current() = format!(
                 "{}\n500 usd to try\n\nnights = 4\nhotel = nights * 85\nhotel + 10%\n\n120 km to mi",
@@ -37,13 +44,24 @@ impl Editor {
             );
         }
         Self {
-            input: Self::input(book, window, cx),
+            input: None,
             scroll: ScrollHandle::new(),
             cursor: 0,
             inactive: BTreeMap::new(),
             rates: Rates::load(book.notes.cached_rates.as_deref()),
             refresh: None,
+            sheet_cache: std::cell::RefCell::new(None),
         }
+    }
+
+    pub fn ensure_input(
+        &mut self,
+        book: &mut Notebook,
+        window: &mut Window,
+        cx: &mut Context<Calc>,
+    ) -> &Entity<InputState> {
+        self.input
+            .get_or_insert_with(|| Self::input(book, window, cx))
     }
 
     fn input(
@@ -65,13 +83,14 @@ impl Editor {
                 && let Some(text) = app.notebook.notes.texts.get_mut(page)
             {
                 *text = input.read(cx).value().to_string();
+                app.schedule_save(cx);
                 cx.notify();
             }
         })
         .detach();
         cx.observe(&input, |app, input, cx| {
             let cursor = input.read(cx).cursor();
-            if input != app.notes.input || app.notes.cursor == cursor {
+            if app.notes.input.as_ref() != Some(&input) || app.notes.cursor == cursor {
                 return;
             }
             app.notes.cursor = cursor;
@@ -148,6 +167,7 @@ impl Calc {
                 {
                     app.notes.rates = rates;
                     app.notebook.notes.cached_rates = Some(json);
+                    app.vars_revision = app.vars_revision.wrapping_add(1);
                     app.save();
                 } else if !silent {
                     app.notice = Some(app.tr("Could not refresh rates. Previous rates kept."));
@@ -158,6 +178,16 @@ impl Calc {
     }
 
     pub(super) fn note_page(&mut self, page: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let active = {
+            let editor = &mut self.notes;
+            if editor.input.is_none() {
+                editor.ensure_input(&mut self.notebook, window, cx);
+            }
+            editor
+                .input
+                .clone()
+                .expect("notes input ensured before switching pages")
+        };
         let pages = &mut self.notebook.notes;
         let previous = pages.active;
         if page == pages.texts.len() {
@@ -171,18 +201,20 @@ impl Calc {
             let editor = &mut self.notes;
             editor
                 .inactive
-                .insert(previous, (editor.input.clone(), editor.scroll.clone()));
-            (editor.input, editor.scroll) = editor.inactive.remove(&page).unwrap_or_else(|| {
+                .insert(previous, (active, editor.scroll.clone()));
+            let (next_input, next_scroll) = editor.inactive.remove(&page).unwrap_or_else(|| {
                 (
                     Editor::input(&mut self.notebook, window, cx),
                     ScrollHandle::new(),
                 )
             });
-            editor.cursor = editor.input.read(cx).cursor();
+            editor.cursor = next_input.read(cx).cursor();
+            editor.input = Some(next_input);
+            editor.scroll = next_scroll;
         }
-        self.notes
-            .input
-            .update(cx, |input, cx| input.focus(window, cx));
+        if let Some(input) = &self.notes.input {
+            input.update(cx, |input, cx| input.focus(window, cx));
+        }
         self.save();
         cx.notify();
     }
@@ -238,26 +270,49 @@ impl Calc {
                         .debug_selector(|| "notes-new".into()),
                     ),
             );
+        let Some(notes_input) = &self.notes.input else {
+            return div().into_any_element();
+        };
         let text = pages.texts.get(index).map_or("", String::as_str);
-        let results = notes::evaluate(text, &self.notebook, &self.notes.rates);
-        let running_sum = {
-            let mut sum = Some(rust_decimal::Decimal::ZERO);
-            let mut count = 0usize;
-            for line in &results {
-                if let Line::Result(raw) = line {
-                    let clean = raw.replace(['\u{A0}', '≈', ' '], "").replace(',', ".");
-                    if let Ok(num) = clean.parse::<rust_decimal::Decimal>() {
-                        sum = sum.and_then(|s| s.checked_add(num));
-                        count += 1;
+        let style_key = self.notebook.show("1234.5");
+        let cached_matches = self.notes.sheet_cache.borrow().as_ref().is_some_and(|c| {
+            c.key.0 == index
+                && c.key.1 == text
+                && c.key.2 == style_key
+                && c.key.3 == self.vars_revision
+        });
+        let (results, running_sum) = if cached_matches {
+            let guard = self.notes.sheet_cache.borrow();
+            let c = guard.as_ref().expect("checked cached_matches");
+            (std::rc::Rc::clone(&c.lines), c.running_sum.clone())
+        } else {
+            let evaluated = notes::evaluate(text, &self.notebook, &self.notes.rates);
+            let running_sum = {
+                let mut sum = Some(rust_decimal::Decimal::ZERO);
+                let mut count = 0usize;
+                for line in &evaluated {
+                    if let Line::Result(raw) = line {
+                        let clean = raw.replace(['\u{A0}', '≈', ' '], "").replace(',', ".");
+                        if let Ok(num) = clean.parse::<rust_decimal::Decimal>() {
+                            sum = sum.and_then(|s| s.checked_add(num));
+                            count += 1;
+                        }
                     }
                 }
-            }
-            sum.filter(|_| count >= 2).map(|sum| {
-                let raw = sum.normalize().to_string();
-                (self.notebook.show(&raw), self.notebook.copy_text(&raw))
-            })
+                sum.filter(|_| count >= 2).map(|sum| {
+                    let raw = sum.normalize().to_string();
+                    (self.notebook.show(&raw), self.notebook.copy_text(&raw))
+                })
+            };
+            let lines: std::rc::Rc<[Line]> = evaluated.into();
+            *self.notes.sheet_cache.borrow_mut() = Some(SheetCache {
+                key: (index, text.to_owned(), style_key, self.vars_revision),
+                lines: std::rc::Rc::clone(&lines),
+                running_sum: running_sum.clone(),
+            });
+            (lines, running_sum)
         };
-        let cursor = self.notes.input.read(cx).cursor_position().line as usize;
+        let cursor = notes_input.read(cx).cursor_position().line as usize;
         let line = line_height(&self.notebook);
         let mono = if cfg!(windows) {
             "Consolas"
@@ -295,11 +350,11 @@ impl Calc {
             .border_color(p.line)
             .font_family(mono)
             .when(self.narrow_layout, |c| c.text_sm())
-            .children(results.into_iter().enumerate().map(|(i, result)| {
+            .children(results.iter().enumerate().map(|(i, result)| {
                 let (color, value) = match result {
                     Line::Note => (p.muted, String::new()),
-                    Line::Result(value) => (p.accent, value),
-                    Line::Error(message) => (p.danger, message),
+                    Line::Result(value) => (p.accent, value.clone()),
+                    Line::Error(message) => (p.danger, message.clone()),
                 };
                 let wide = value.chars().count() > 16;
                 div()
@@ -347,7 +402,7 @@ impl Calc {
                             .overflow_hidden()
                             .debug_selector(|| "notes-editor".into())
                             .child(
-                                self.field(&self.notes.input)
+                                self.field(notes_input)
                                     .w_full()
                                     .h_full()
                                     .py_0()
