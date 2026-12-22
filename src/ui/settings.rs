@@ -2,7 +2,7 @@ use super::{
     app::Calc,
     m3,
     shortcuts::{self, Command},
-    theme::{DEFAULT_SEED, column, icon, icon_badge, row},
+    theme::{AlignStart, DEFAULT_SEED, column, icon, icon_badge, row},
 };
 use calculator_rs::model::{ColorStyle, ZOOM_STEPS};
 use calculator_rs::numfmt::DecimalMark;
@@ -93,22 +93,13 @@ impl Calc {
                 .child(
                     row().gap(px(6.)).children(
                         [
-                            (p.accent, "P"),
-                            (p.hero, "PC"),
-                            (p.selected, "S"),
-                            (p.tertiary, "T"),
+                            (p.accent, p.accent_text, "P"),
+                            (p.hero, p.hero_text, "PC"),
+                            (p.selected, p.selected_text, "S"),
+                            (p.tertiary, p.tertiary_text, "T"),
                         ]
                         .into_iter()
-                        .map(|(bg, tag)| {
-                            let fg = if bg == p.accent {
-                                p.accent_text
-                            } else if bg == p.hero {
-                                p.hero_text
-                            } else if bg == p.selected {
-                                p.selected_text
-                            } else {
-                                p.tertiary_text
-                            };
+                        .map(|(bg, fg, tag)| {
                             div()
                                 .size(px(28.))
                                 .rounded(m3::RADIUS_FULL)
@@ -608,28 +599,37 @@ impl Calc {
                     )
                 }));
 
+        let welcome_btn = self
+            .button(
+                "settings-show-welcome",
+                self.tr("Show welcome setup"),
+                false,
+                cx,
+                |app, window, cx| app.open_welcome(window, cx),
+            )
+            .flex_shrink_0()
+            .text_xs()
+            .rounded(m3::RADIUS_FULL);
+        let settings_header: gpui::AnyElement = if self.narrow_layout {
+            column()
+                .gap_2()
+                .child(self.page_header("settings", "Settings"))
+                .child(welcome_btn.self_start())
+                .into_any_element()
+        } else {
+            row()
+                .gap_2()
+                .flex_wrap()
+                .justify_between()
+                .child(self.page_header("settings", "Settings"))
+                .child(welcome_btn)
+                .into_any_element()
+        };
         column()
             .w_full()
             .max_w(px(680.))
             .gap_4()
-            .child(
-                row()
-                    .gap_2()
-                    .flex_wrap()
-                    .justify_between()
-                    .child(self.page_header("calculator", "Settings"))
-                    .child(
-                        self.button(
-                            "settings-show-welcome",
-                            self.tr("Show welcome setup"),
-                            false,
-                            cx,
-                            |app, window, cx| app.open_welcome(window, cx),
-                        )
-                        .text_xs()
-                        .rounded(m3::RADIUS_FULL),
-                    ),
-            )
+            .child(settings_header)
             .child(self.settings_section("Personalization"))
             .child(personalization_group)
             .when(cfg!(windows), |content| {

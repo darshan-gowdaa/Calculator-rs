@@ -409,41 +409,48 @@ impl Calc {
             }));
         // Let the sheet own vertical scrolling. The editor only scrolls horizontally;
         // neither a long expression nor a long answer can wrap onto the next line.
-        let sheet = div()
-            .id(("notes-sheet", index))
-            .flex_1()
-            .min_h(px(120.))
-            .overflow_y_scroll()
-            .track_scroll(&self.notes.scroll)
-            .bg(p.key)
-            .rounded(px(20.))
-            .when(p.high_contrast, |sheet| {
-                sheet.border_1().border_color(p.line)
-            })
-            .child(
-                div()
-                    .flex()
-                    .w_full()
-                    .min_h_full()
-                    .h(line * text.split('\n').count() as f32)
-                    .child(gutter)
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .overflow_hidden()
-                            .debug_selector(|| "notes-editor".into())
-                            .child(
-                                self.field(notes_input)
-                                    .w_full()
-                                    .h_full()
-                                    .py_0()
-                                    .text_size(rems(1.))
-                                    .line_height(line),
-                            ),
-                    )
-                    .child(answers),
-            );
+        let sheet = super::theme::contain_scroll(
+            div()
+                .id(("notes-sheet", index))
+                .size_full()
+                .min_h_0()
+                .overflow_y_scroll()
+                .track_scroll(&self.notes.scroll)
+                .bg(p.key)
+                .rounded(px(20.))
+                .when(p.high_contrast, |sheet| {
+                    sheet.border_1().border_color(p.line)
+                })
+                .child(
+                    div()
+                        .flex()
+                        .w_full()
+                        .min_h_full()
+                        .h(line * text.split('\n').count() as f32)
+                        .child(gutter)
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .debug_selector(|| "notes-editor".into())
+                                .child(
+                                    self.field(notes_input)
+                                        .w_full()
+                                        .h_full()
+                                        .py_0()
+                                        .text_size(rems(1.))
+                                        .line_height(line),
+                                ),
+                        )
+                        .child(answers),
+                ),
+        )
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_h(px(120.))
+        .w_full();
         let footer = row()
             .flex_wrap()
             .gap_2()

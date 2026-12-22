@@ -573,5 +573,9 @@
   "Memory cleared": "Memory cleared",
   "All currencies": "All currencies",
   "Swap": "Swap",
-  "Updating…": "Updating…"
+  "Updating…": "Updating…",
+  "Presets": "Presets",
+  "Hover or drag the graph to inspect coordinates": "Hover or drag the graph to inspect coordinates",
+  "No matching formulas": "No matching formulas",
+  "Clear filters": "Clear filters"
 }

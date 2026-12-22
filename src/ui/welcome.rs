@@ -728,13 +728,19 @@ impl Calc {
             .py_3()
             .gap_2()
             .child(
-                div()
-                    .id("welcome-scroll")
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
-                    .overflow_y_scroll()
-                    .child(body),
+                super::theme::contain_scroll(
+                    div()
+                        .id("welcome-scroll")
+                        .size_full()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .child(body),
+                )
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h_0()
+                .w_full(),
             )
             .child(cta_bar)
             .into_any_element()

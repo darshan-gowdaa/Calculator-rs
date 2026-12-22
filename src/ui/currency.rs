@@ -1,11 +1,13 @@
 use super::{
     app::Calc,
     m3,
-    theme::{column, icon, row},
+    theme::{AlignStart, column, icon, row},
     workspaces::conversion_text,
 };
 use gpui::prelude::*;
-use gpui::{AnyElement, Context, Div, FontWeight, Rgba, SharedString, div, px, rems, rgb};
+use gpui::{
+    AnyElement, Context, Div, FontWeight, Rgba, SharedString, div, px, relative, rems, rgb,
+};
 
 fn currency_symbol(code: &str) -> SharedString {
     match code {
@@ -426,97 +428,101 @@ impl Calc {
             };
             column().gap_2().child(trigger).when(open, |column| {
                 column.child(
-                    div()
-                        .id(("currency-dropdown", index))
-                        .max_h(px(230.))
-                        .overflow_y_scroll()
-                        .rounded(m3::RADIUS_EXTRA_LARGE)
-                        .border_1()
-                        .border_color(p.line)
-                        .bg(p.panel)
-                        .p_2()
-                        .child(super::theme::column().gap_1().children(
-                            menu_codes.into_iter().enumerate().map(|(i, code)| {
-                                let selected = self.currency[index] == code;
-                                let name = currency_name(&code);
-                                let sym = currency_symbol(&code);
-                                let pick = code.clone();
-                                m3::tile_corners(
-                                    self.control(
-                                        ("currency-code", i),
-                                        row()
-                                            .w_full()
-                                            .min_w_0()
-                                            .justify_between()
-                                            .gap_2()
-                                            .child(
-                                                row()
-                                                    .flex_1()
-                                                    .min_w_0()
-                                                    .gap_2()
-                                                    .child(currency_flag(&code, p.line))
-                                                    .child(
-                                                        div()
-                                                            .w(px(34.))
-                                                            .flex_shrink_0()
-                                                            .font_weight(FontWeight::SEMIBOLD)
-                                                            .child(code),
-                                                    )
-                                                    .child(
-                                                        div()
-                                                            .px(px(6.))
-                                                            .py(px(1.))
-                                                            .rounded(m3::RADIUS_FULL)
-                                                            .bg(if selected {
-                                                                p.accent
-                                                            } else {
-                                                                p.key
-                                                            })
-                                                            .text_color(if selected {
-                                                                p.accent_text
-                                                            } else {
-                                                                p.muted
-                                                            })
-                                                            .text_xs()
-                                                            .flex_shrink_0()
-                                                            .child(sym),
-                                                    )
-                                                    .when(!name.is_empty(), |r| {
-                                                        r.child(
+                    super::theme::contain_scroll(
+                        div()
+                            .id(("currency-dropdown", index))
+                            .max_h(px(230.))
+                            .overflow_y_scroll()
+                            .rounded(m3::RADIUS_EXTRA_LARGE)
+                            .border_1()
+                            .border_color(p.line)
+                            .bg(p.panel)
+                            .p_2()
+                            .child(super::theme::column().gap_1().children(
+                                menu_codes.into_iter().enumerate().map(|(i, code)| {
+                                    let selected = self.currency[index] == code;
+                                    let name = currency_name(&code);
+                                    let sym = currency_symbol(&code);
+                                    let pick = code.clone();
+                                    m3::tile_corners(
+                                        self.control(
+                                            ("currency-code", i),
+                                            row()
+                                                .w_full()
+                                                .min_w_0()
+                                                .justify_between()
+                                                .gap_2()
+                                                .child(
+                                                    row()
+                                                        .flex_1()
+                                                        .min_w_0()
+                                                        .gap_2()
+                                                        .child(currency_flag(&code, p.line))
+                                                        .child(
                                                             div()
-                                                                .flex_1()
-                                                                .min_w_0()
-                                                                .overflow_hidden()
-                                                                .text_sm()
+                                                                .min_w(rems(2.5))
+                                                                .flex_shrink_0()
+                                                                .font_weight(FontWeight::SEMIBOLD)
+                                                                .child(code),
+                                                        )
+                                                        .child(
+                                                            div()
+                                                                .px(px(6.))
+                                                                .py(px(1.))
+                                                                .rounded(m3::RADIUS_FULL)
+                                                                .bg(if selected {
+                                                                    p.accent
+                                                                } else {
+                                                                    p.key
+                                                                })
                                                                 .text_color(if selected {
-                                                                    p.selected_text
+                                                                    p.accent_text
                                                                 } else {
                                                                     p.muted
                                                                 })
-                                                                .child(name),
+                                                                .text_xs()
+                                                                .flex_shrink_0()
+                                                                .child(sym),
                                                         )
-                                                    }),
-                                            )
-                                            .when(selected, |r| {
-                                                r.child(icon("check", p.selected_text))
-                                            }),
+                                                        .when(!name.is_empty(), |r| {
+                                                            r.child(
+                                                                div()
+                                                                    .flex_1()
+                                                                    .min_w_0()
+                                                                    .overflow_hidden()
+                                                                    .text_sm()
+                                                                    .text_color(if selected {
+                                                                        p.selected_text
+                                                                    } else {
+                                                                        p.muted
+                                                                    })
+                                                                    .child(name),
+                                                            )
+                                                        }),
+                                                )
+                                                .when(selected, |r| {
+                                                    r.child(icon("check", p.selected_text))
+                                                }),
+                                            selected,
+                                            cx,
+                                            move |app, _, _| {
+                                                app.currency[index].clone_from(&pick);
+                                                app.unit_menu = None;
+                                            },
+                                        )
+                                        .w_full()
+                                        .min_w_0()
+                                        .overflow_hidden()
+                                        .px_3()
+                                        .py_2(),
+                                        m3::list_corners(i, total_codes),
                                         selected,
-                                        cx,
-                                        move |app, _, _| {
-                                            app.currency[index].clone_from(&pick);
-                                            app.unit_menu = None;
-                                        },
                                     )
-                                    .w_full()
-                                    .min_w_0()
-                                    .overflow_hidden()
-                                    .px_3()
-                                    .py_2(),
-                                    m3::list_corners(i, total_codes),
-                                    selected,
-                                )
-                            }),
-                        )),
+                                }),
+                            )),
+                    )
+                    .w_full()
+                    .min_w_0(),
                 )
             })
         };
@@ -532,7 +538,10 @@ impl Calc {
                         .child(icon("swap", p.accent_text))
                         .child(self.tr("Swap")),
                     cx,
-                    |app, _, _| app.currency.swap(0, 1),
+                    |app, _, _| {
+                        app.currency.swap(0, 1);
+                        app.unit_menu = None;
+                    },
                 )
                 .px_4(),
             )
@@ -545,9 +554,10 @@ impl Calc {
                 row()
                     .justify_between()
                     .gap_2()
-                    .child(p.label(self.s("From")))
+                    .child(p.label(self.tr("From")))
                     .child(
                         div()
+                            .flex_shrink_0()
                             .px_2()
                             .py(px(2.))
                             .rounded(m3::RADIUS_FULL)
@@ -634,7 +644,7 @@ impl Calc {
                 p.card()
                     .p_4()
                     .gap_2()
-                    .child(p.label(self.s("All currencies")))
+                    .child(p.label(self.tr("All currencies")))
                     .child(
                         column().gap(px(3.)).children(
                             self.notes
@@ -692,11 +702,11 @@ impl Calc {
                                             .w_full()
                                             .min_w_0()
                                             .justify_between()
-                                            .gap_2()
+                                            .gap_3()
                                             .child(
                                                 row()
                                                     .flex_1()
-                                                    .min_w(px(140.))
+                                                    .min_w_0()
                                                     .gap_2()
                                                     .child(currency_flag(code, p.line))
                                                     .child(
@@ -704,14 +714,16 @@ impl Calc {
                                                             .flex_1()
                                                             .min_w_0()
                                                             .overflow_hidden()
+                                                            .whitespace_nowrap()
                                                             .child(currency_label(code)),
                                                     ),
                                             )
                                             .child(
                                                 div()
-                                                    .flex_shrink()
-                                                    .min_w_0()
+                                                    .flex_shrink_0()
+                                                    .max_w(relative(0.55))
                                                     .overflow_hidden()
+                                                    .whitespace_nowrap()
                                                     .font_weight(FontWeight::SEMIBOLD)
                                                     .text_color(if selected {
                                                         p.selected_text
@@ -747,6 +759,8 @@ impl Calc {
                     )
             });
         let rate_badge = div()
+            .flex_shrink_0()
+            .whitespace_nowrap()
             .px_3()
             .py(px(5.))
             .rounded(m3::RADIUS_FULL)
@@ -777,16 +791,24 @@ impl Calc {
                 .when_some(comparison_card, Div::child)
                 .into_any_element()
         };
+        let header: AnyElement = if self.narrow_layout {
+            column()
+                .gap_2()
+                .child(self.page_header("currency", "Currency"))
+                .child(rate_badge.self_start())
+                .into_any_element()
+        } else {
+            row()
+                .flex_wrap()
+                .justify_between()
+                .gap_2()
+                .child(self.page_header("currency", "Currency"))
+                .child(rate_badge)
+                .into_any_element()
+        };
         column()
             .gap_4()
-            .child(
-                row()
-                    .flex_wrap()
-                    .justify_between()
-                    .gap_2()
-                    .child(self.page_header("currency", "Currency"))
-                    .child(rate_badge),
-            )
+            .child(header)
             .child(body)
             .into_any_element()
     }

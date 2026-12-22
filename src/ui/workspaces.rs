@@ -5,7 +5,8 @@ use super::{
 use calculator_rs::{model::Notebook, units};
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, ClipboardItem, Context, Div, ElementId, FontWeight, Stateful, div, px, rems,
+    AnyElement, ClipboardItem, Context, Div, ElementId, FontWeight, Stateful, div, px, relative,
+    rems,
 };
 use rust_decimal::Decimal;
 
@@ -68,7 +69,7 @@ impl Calc {
                 p.card()
                     .p_5()
                     .gap_4()
-                    .child(p.label(self.s("From")))
+                    .child(p.label(self.tr("From")))
                     .child(self.entry(convert_input))
                     .child(self.unit_button(1, units[from], cx))
                     .when(self.unit_menu == Some(1), |c| {
@@ -91,6 +92,7 @@ impl Calc {
                                     |app, _, cx| {
                                         app.converter.swap(1, 2);
                                         app.notebook.converter = Some(app.converter);
+                                        app.unit_menu = None;
                                         app.schedule_save(cx);
                                     },
                                 )
@@ -184,18 +186,22 @@ impl Calc {
                                             .w_full()
                                             .min_w_0()
                                             .justify_between()
-                                            .gap_2()
+                                            .gap_3()
                                             .child(
                                                 div()
                                                     .flex_1()
-                                                    .min_w(px(120.))
+                                                    .min_w_0()
+                                                    .overflow_hidden()
+                                                    .whitespace_nowrap()
                                                     .child(self.tr(unit.name)),
                                             )
                                             .child(
                                                 div()
-                                                    .flex_shrink()
-                                                    .min_w_0()
+                                                    .flex_shrink_0()
+                                                    .max_w(relative(0.58))
                                                     .overflow_hidden()
+                                                    .whitespace_nowrap()
+                                                    .font_weight(FontWeight::MEDIUM)
                                                     .text_color(if selected {
                                                         p.selected_text
                                                     } else {
@@ -273,72 +279,76 @@ impl Calc {
     ) -> AnyElement {
         let p = self.palette;
         let len = units.len();
-        div()
-            .id(("unit-dropdown", side))
-            .max_h(px(230.))
-            .overflow_y_scroll()
-            .rounded(super::m3::RADIUS_EXTRA_LARGE)
-            .border_1()
-            .border_color(p.line)
-            .bg(p.panel)
-            .p_2()
-            .child(
-                column()
-                    .gap_1()
-                    .children(units.iter().enumerate().map(|(i, unit)| {
-                        let selected = self.converter[side] == i;
-                        super::m3::tile_corners(
-                            self.control(
-                                ("choose-unit", i),
-                                row()
-                                    .w_full()
-                                    .justify_between()
-                                    .gap_2()
-                                    .child(
-                                        row()
-                                            .flex_1()
-                                            .min_w_0()
-                                            .gap_2()
-                                            .child(
-                                                div()
-                                                    .flex_1()
-                                                    .min_w_0()
-                                                    .overflow_hidden()
-                                                    .child(self.tr(unit.name)),
-                                            )
-                                            .child(
-                                                div()
-                                                    .flex_shrink_0()
-                                                    .text_sm()
-                                                    .text_color(if selected {
-                                                        p.selected_text
-                                                    } else {
-                                                        p.muted
-                                                    })
-                                                    .child(unit.symbol),
-                                            ),
-                                    )
-                                    .when(selected, |r| {
-                                        r.child(super::theme::icon("check", p.selected_text))
-                                    }),
+        super::theme::contain_scroll(
+            div()
+                .id(("unit-dropdown", side))
+                .max_h(px(230.))
+                .overflow_y_scroll()
+                .rounded(super::m3::RADIUS_EXTRA_LARGE)
+                .border_1()
+                .border_color(p.line)
+                .bg(p.panel)
+                .p_2()
+                .child(
+                    column()
+                        .gap_1()
+                        .children(units.iter().enumerate().map(|(i, unit)| {
+                            let selected = self.converter[side] == i;
+                            super::m3::tile_corners(
+                                self.control(
+                                    ("choose-unit", i),
+                                    row()
+                                        .w_full()
+                                        .justify_between()
+                                        .gap_2()
+                                        .child(
+                                            row()
+                                                .flex_1()
+                                                .min_w_0()
+                                                .gap_2()
+                                                .child(
+                                                    div()
+                                                        .flex_1()
+                                                        .min_w_0()
+                                                        .overflow_hidden()
+                                                        .child(self.tr(unit.name)),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .flex_shrink_0()
+                                                        .text_sm()
+                                                        .text_color(if selected {
+                                                            p.selected_text
+                                                        } else {
+                                                            p.muted
+                                                        })
+                                                        .child(unit.symbol),
+                                                ),
+                                        )
+                                        .when(selected, |r| {
+                                            r.child(super::theme::icon("check", p.selected_text))
+                                        }),
+                                    selected,
+                                    cx,
+                                    move |app, _, cx| {
+                                        app.converter[side] = i;
+                                        app.notebook.converter = Some(app.converter);
+                                        app.unit_menu = None;
+                                        app.schedule_save(cx);
+                                    },
+                                )
+                                .w_full()
+                                .px_3()
+                                .py_2(),
+                                super::m3::list_corners(i, len),
                                 selected,
-                                cx,
-                                move |app, _, cx| {
-                                    app.converter[side] = i;
-                                    app.notebook.converter = Some(app.converter);
-                                    app.unit_menu = None;
-                                    app.schedule_save(cx);
-                                },
                             )
-                            .w_full()
-                            .px_3()
-                            .py_2(),
-                            super::m3::list_corners(i, len),
-                            selected,
-                        )
-                    })),
-            )
-            .into_any_element()
+                        })),
+                ),
+        )
+        .w_full()
+        .min_w_0()
+        .into_any_element()
     }
 
     pub fn copy_decimal(
@@ -352,6 +362,7 @@ impl Calc {
             cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
             app.notice = Some(app.tr("Result copied"));
         })
+        .flex_shrink_0()
     }
 }
 

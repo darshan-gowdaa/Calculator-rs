@@ -1,5 +1,30 @@
+# Rust build outputs & debug symbols
 /target/
 /tools/*/target/
-/artifacts/
+**/*.rs.bk
+*.pdb
+
+# Packaged release outputs & temp staging
 /dist/
+/artifacts/
+/release-upload/
+*.tmp
+*.bak
 *.log
+
+# Local environment & secrets
+.env
+.env.*
+!.env.example
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor / IDE state
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

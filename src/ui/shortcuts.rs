@@ -408,6 +408,9 @@ impl Calc {
             match key {
                 "home" => {
                     self.view = calculator_rs::plot::Viewport::default();
+                    self.graph_hover = None;
+                    self.graph_hover_px = None;
+                    self.graph_drag = None;
                     return true;
                 }
                 "=" | "+" => {
@@ -429,6 +432,8 @@ impl Calc {
             };
             if let Some((dx, dy)) = pan {
                 self.view.pan(dx, dy);
+                self.graph_hover = None;
+                self.graph_hover_px = None;
                 return true;
             }
         }

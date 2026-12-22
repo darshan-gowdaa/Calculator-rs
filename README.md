@@ -241,11 +241,11 @@ Values reflect 3 consecutive launch passes measured at idle (~1.8s after window 
 
 | Metric | calculator-rs v0.1.0 | Windows Calculator (`11.2607.0.0`) | Notes |
 | --- | --- | --- | --- |
-| **Installer / Package Size** | **6.4 MiB** (`6,704,946 B` setup) / **5.9 MiB** (`6,229,539 B` `.zip`) | **18.2 MiB** (`19,065,228 B` Appx package) | Pre-installed Store Appx also relies on shared OS XAML/WinUI frameworks |
-| **Installed Binary Footprint** | **14.3 MiB** (`14,949,376 B` single `.exe`) | **18.2 MiB** Appx + system WinUI runtime | Standalone LTO binary with zero OS framework dependencies |
-| **Cold / Warm Launch to Window** | **402 ms** cold / **224–247 ms** warm | **216 ms** median | Measured via `MainWindowHandle` ready time |
-| **Working Set RAM (Idle)** | **~106.9 MiB** (`111.9–112.3 MB`) | **~112.2 MiB** | `mimalloc` + deferred workspace inputs (`WorkingSet64`) |
-| **Active Idle Threads** | **21 threads** | **27 threads** | Fewer background runtime threads in `calculator-rs` |
+| **Installer / Package Size** | **6.4 MiB** (`6,727,479 B` setup) / **6.0 MiB** (`6,252,475 B` `.zip`) | **18.2 MiB** (`19,065,228 B` Appx package) | Pre-installed Store Appx also relies on shared OS XAML/WinUI frameworks |
+| **Installed Binary Footprint** | **14.3 MiB** (`15,016,960 B` single `.exe`) | **18.2 MiB** Appx + system WinUI runtime | Standalone LTO binary with zero OS framework dependencies |
+| **Launch to Window** | **290 ms** | **216 ms** median | Measured via `MainWindowHandle` ready time |
+| **Working Set RAM (Idle)** | **90.4 MiB** (`94,818,304 B`) | **~112.2 MiB** | `mimalloc` + on-demand workspace inputs/workers (`WorkingSet64`) |
+| **Active Idle Threads** | **17 threads** | **27 threads** | Fewer background runtime threads in `calculator-rs` |
 
 ---
 

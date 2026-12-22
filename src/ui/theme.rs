@@ -299,6 +299,14 @@ pub(super) fn column() -> Div {
     div().flex().flex_col()
 }
 
+/// Prevents inner scroll-wheel events from bubbling into parent scrollers (GPUI 0.2.2
+/// `overflow_y_scroll` listens in `DispatchPhase::Bubble` without stopping propagation).
+pub(super) fn contain_scroll(child: impl IntoElement) -> Div {
+    div()
+        .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
+        .child(child)
+}
+
 pub(super) fn icon_badge(
     glyph: &'static str,
     size_px: f32,

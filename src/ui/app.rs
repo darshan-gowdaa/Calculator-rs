@@ -147,6 +147,7 @@ pub(super) struct Calc {
     pub operand: Option<Entity<InputState>>,
     pub plots: Option<[Entity<InputState>; 3]>,
     pub formula_search: Option<Entity<InputState>>,
+    pub formula_category: Option<String>,
     pub formula_inputs: Vec<Entity<InputState>>,
     pub formula_values: std::collections::BTreeMap<String, Vec<String>>,
     pub draft_form: Option<super::formulas::DraftForm>,
@@ -164,6 +165,7 @@ pub(super) struct Calc {
     pub graph_bounds: std::rc::Rc<std::cell::Cell<Option<Bounds<Pixels>>>>,
     pub graph_drag: Option<Point<Pixels>>,
     pub graph_hover: Option<(f64, f64)>,
+    pub graph_hover_px: Option<Point<Pixels>>,
     pub scientific_second: bool,
     pub show_roots: bool,
     pub pending_history: Option<Vec<calculator_rs::model::Entry>>,
@@ -387,6 +389,7 @@ impl Calc {
             operand: None,
             plots: None,
             formula_search: None,
+            formula_category: None,
             focus: cx.focus_handle(),
             notes,
             storage,
@@ -415,6 +418,7 @@ impl Calc {
             graph_bounds: Default::default(),
             graph_drag: None,
             graph_hover: None,
+            graph_hover_px: None,
             scientific_second: false,
             show_roots: true,
             pending_history: None,
@@ -752,6 +756,7 @@ impl Calc {
     pub(super) fn page_header(&self, glyph: &'static str, title: &str) -> Div {
         let p = self.palette;
         row()
+            .flex_shrink_0()
             .min_w_0()
             .gap_3()
             .child(super::theme::icon_badge(
@@ -761,7 +766,12 @@ impl Calc {
                 p.hero,
                 p.hero_text,
             ))
-            .child(self.title(title).flex_1().min_w_0().overflow_hidden())
+            .child(
+                self.title(title)
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap(),
+            )
     }
 
     pub(super) fn accent_button(
@@ -821,89 +831,103 @@ impl Calc {
                     }),
             )
             .child(
-                column()
-                    .id("nav-scroll")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .gap_2()
-                    .mt_2()
-                    .child(column().gap_2().children(Page::ALL.map(|page| {
-                        let active = self.page == page && self.panel == Panel::Workspace;
-                        let title = self.s(page.title());
-                        let tooltip = title.clone();
-                        self.control(
-                            page.key(),
-                            row()
-                                .gap_3()
-                                .child(icon(
-                                    page.icon(),
-                                    if active { p.selected_text } else { p.muted },
-                                ))
-                                .when(!narrow, |r| r.child(div().flex_1().min_w_0().child(title))),
-                            active,
-                            cx,
-                            move |app, window, cx| app.open_page(page, window, cx),
+                super::theme::contain_scroll(
+                    column()
+                        .id("nav-scroll")
+                        .size_full()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .gap_2()
+                        .child(
+                            column()
+                                .flex_shrink_0()
+                                .gap_2()
+                                .children(Page::ALL.map(|page| {
+                                    let active =
+                                        self.page == page && self.panel == Panel::Workspace;
+                                    let title = self.s(page.title());
+                                    let tooltip = title.clone();
+                                    self.control(
+                                        page.key(),
+                                        row()
+                                            .gap_3()
+                                            .child(icon(
+                                                page.icon(),
+                                                if active { p.selected_text } else { p.muted },
+                                            ))
+                                            .when(!narrow, |r| {
+                                                r.child(div().flex_1().min_w_0().child(title))
+                                            }),
+                                        active,
+                                        cx,
+                                        move |app, window, cx| app.open_page(page, window, cx),
+                                    )
+                                    .bg(if active { p.selected } else { p.rail })
+                                    .border_color(if p.high_contrast {
+                                        p.line
+                                    } else if active {
+                                        p.selected
+                                    } else {
+                                        p.rail
+                                    })
+                                    .when(!narrow, |b| b.justify_start().px_3())
+                                    .when(narrow, |b| {
+                                        b.tooltip(move |window, cx| {
+                                            gpui_component::tooltip::Tooltip::new(tooltip.clone())
+                                                .build(window, cx)
+                                        })
+                                    })
+                                })),
                         )
-                        .bg(if active { p.selected } else { p.rail })
-                        .border_color(if p.high_contrast {
-                            p.line
-                        } else if active {
-                            p.selected
-                        } else {
-                            p.rail
-                        })
-                        .when(!narrow, |b| b.justify_start().px_3())
-                        .when(narrow, |b| {
-                            b.tooltip(move |window, cx| {
-                                gpui_component::tooltip::Tooltip::new(tooltip.clone())
-                                    .build(window, cx)
-                            })
-                        })
-                    })))
-                    .child(div().flex_1())
-                    .children(
-                        [
-                            (Panel::Help, "help", "Help"),
-                            (Panel::Updates, "info", "About"),
-                            (Panel::Settings, "settings", "Settings"),
-                        ]
-                        .map(|(panel, glyph, title)| {
-                            let active = self.panel == panel;
-                            let title = self.s(title);
-                            let tooltip = title.clone();
-                            self.control(
-                                glyph,
-                                row()
-                                    .gap_3()
-                                    .child(icon(
-                                        glyph,
-                                        if active { p.selected_text } else { p.muted },
-                                    ))
-                                    .when(!narrow, |r| {
-                                        r.child(div().flex_1().min_w_0().child(title))
-                                    }),
-                                active,
-                                cx,
-                                move |app, window, cx| app.open_panel(panel, window, cx),
-                            )
-                            .bg(if active { p.selected } else { p.rail })
-                            .border_color(if p.high_contrast {
-                                p.line
-                            } else if active {
-                                p.selected
-                            } else {
-                                p.rail
-                            })
-                            .when(!narrow, |b| b.justify_start().px_3())
-                            .when(narrow, |b| {
-                                b.tooltip(move |window, cx| {
-                                    gpui_component::tooltip::Tooltip::new(tooltip.clone())
-                                        .build(window, cx)
+                        .child(div().flex_1())
+                        .children(
+                            [
+                                (Panel::Help, "help", "Help"),
+                                (Panel::Updates, "info", "About"),
+                                (Panel::Settings, "settings", "Settings"),
+                            ]
+                            .map(|(panel, glyph, title)| {
+                                let active = self.panel == panel;
+                                let title = self.s(title);
+                                let tooltip = title.clone();
+                                self.control(
+                                    glyph,
+                                    row()
+                                        .gap_3()
+                                        .child(icon(
+                                            glyph,
+                                            if active { p.selected_text } else { p.muted },
+                                        ))
+                                        .when(!narrow, |r| {
+                                            r.child(div().flex_1().min_w_0().child(title))
+                                        }),
+                                    active,
+                                    cx,
+                                    move |app, window, cx| app.open_panel(panel, window, cx),
+                                )
+                                .bg(if active { p.selected } else { p.rail })
+                                .border_color(if p.high_contrast {
+                                    p.line
+                                } else if active {
+                                    p.selected
+                                } else {
+                                    p.rail
                                 })
-                            })
-                        }),
-                    ),
+                                .when(!narrow, |b| b.justify_start().px_3())
+                                .when(narrow, |b| {
+                                    b.tooltip(move |window, cx| {
+                                        gpui_component::tooltip::Tooltip::new(tooltip.clone())
+                                            .build(window, cx)
+                                    })
+                                })
+                            }),
+                        ),
+                )
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h_0()
+                .mt_2(),
             )
     }
 
@@ -939,7 +963,9 @@ impl Calc {
         if !(in_workspace && self.page == Page::Graph) {
             self.plots = None;
             self.graph_cache.borrow_mut().take();
+            self.graph_bounds.set(None);
             self.graph_hover = None;
+            self.graph_hover_px = None;
             self.graph_drag = None;
         }
         if !(in_workspace && self.page == Page::Formulas) {
@@ -1439,16 +1465,22 @@ impl Render for Calc {
                 history_inline && self.panel == Panel::Workspace && self.page == Page::Calculator,
                 |layout| {
                     layout.child(
-                        column()
-                            .id("history-side")
-                            .w(px((310. * zoom.min(1.25)).round()))
-                            .h_full()
-                            .min_h_0()
-                            .flex_shrink_0()
-                            .overflow_y_scroll()
-                            .bg(p.rail)
-                            .p_4()
-                            .child(self.history(cx)),
+                        super::theme::contain_scroll(
+                            column()
+                                .id("history-side")
+                                .size_full()
+                                .min_h_0()
+                                .overflow_y_scroll()
+                                .bg(p.rail)
+                                .p_4()
+                                .child(self.history(cx)),
+                        )
+                        .flex()
+                        .flex_col()
+                        .w(px((310. * zoom.min(1.25)).round()))
+                        .h_full()
+                        .min_h_0()
+                        .flex_shrink_0(),
                     )
                 },
             )
