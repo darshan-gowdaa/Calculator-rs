@@ -125,13 +125,16 @@ pub(super) struct Calc {
     pub welcome_revision: usize,
     pub blob_step: usize,
     pub key_probe: super::key_binding::CalcKeyProbe,
+    key_probe_task: Option<Task<()>>,
     pub author_avatar: Option<std::sync::Arc<[std::sync::Arc<RenderImage>]>>,
     pub avatar_fetching: bool,
+    avatar_task: Option<Task<()>>,
     pub rollback_ready: Option<bool>,
     pub vars_revision: u64,
     pub(super) preview_cache: std::cell::RefCell<Option<super::calculator::PreviewCache>>,
-    pub(super) graph_cache: std::cell::RefCell<Option<super::workspaces::GraphCache>>,
+    pub(super) graph_cache: std::cell::RefCell<Option<super::graph::GraphCache>>,
     pub narrow_layout: bool,
+    pub wide_layout: bool,
     pub key_flash: Option<(&'static str, usize)>,
     pub(super) key_flash_seq: usize,
     pub(super) key_flash_task: Option<Task<()>>,
@@ -165,7 +168,7 @@ pub(super) struct Calc {
     pub show_roots: bool,
     pub pending_history: Option<Vec<calculator_rs::model::Entry>>,
     pub file_busy: bool,
-    pub update: super::settings::Update,
+    pub update: super::about::Update,
     pub isolated: bool,
     pub shortcut_capture: Option<super::shortcuts::Command>,
     pub screenshot: Option<PathBuf>,
@@ -362,13 +365,16 @@ impl Calc {
             welcome_revision: 0,
             blob_step: 1,
             key_probe,
+            key_probe_task: None,
             author_avatar: None,
             avatar_fetching: false,
+            avatar_task: None,
             rollback_ready: None,
             vars_revision: 0,
             preview_cache: std::cell::RefCell::new(None),
             graph_cache: std::cell::RefCell::new(None),
             narrow_layout: false,
+            wide_layout: false,
             key_flash: None,
             key_flash_seq: 0,
             key_flash_task: None,
@@ -413,7 +419,7 @@ impl Calc {
             show_roots: true,
             pending_history: None,
             file_busy: false,
-            update: super::settings::Update::Idle,
+            update: super::about::Update::Idle,
             isolated,
             shortcut_capture: None,
             screenshot,
@@ -423,14 +429,11 @@ impl Calc {
         if defer_key_probe {
             app.refresh_key_probe(cx);
         }
-        if !app.isolated {
-            cx.spawn(async move |this, cx| {
-                cx.background_executor()
-                    .timer(Duration::from_millis(250))
-                    .await;
-                let _ = this.update(cx, |app, cx| app.refresh_rates_on_launch(cx));
-            })
-            .detach();
+        if !app.isolated
+            && app.panel == Panel::Workspace
+            && matches!(app.page, Page::Currency | Page::Notes)
+        {
+            app.refresh_rates_on_launch(cx);
         }
         app.focus_page(window, cx);
         cx.observe_window_appearance(window, |app, window, cx| {
@@ -746,6 +749,36 @@ impl Calc {
             .child(self.tr(title))
     }
 
+    pub(super) fn page_header(&self, glyph: &'static str, title: &str) -> Div {
+        let p = self.palette;
+        row()
+            .min_w_0()
+            .gap_3()
+            .child(super::theme::icon_badge(
+                glyph,
+                38.,
+                20.,
+                p.hero,
+                p.hero_text,
+            ))
+            .child(self.title(title).flex_1().min_w_0().overflow_hidden())
+    }
+
+    pub(super) fn accent_button(
+        &self,
+        id: impl Into<ElementId>,
+        content: impl IntoElement,
+        cx: &mut Context<Self>,
+        on_click: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
+    ) -> Stateful<Div> {
+        let p = self.palette;
+        self.control(id, content, true, cx, on_click)
+            .bg(p.accent)
+            .border_color(p.accent)
+            .text_color(p.accent_text)
+            .rounded(super::m3::RADIUS_FULL)
+    }
+
     fn navigation(&self, narrow: bool, cx: &mut Context<Self>) -> Div {
         let p = self.palette;
         let zoom = self.notebook.zoom();
@@ -874,17 +907,75 @@ impl Calc {
             )
     }
 
+    pub(super) fn release_inactive_resources(&mut self, cx: &mut App) {
+        if self.panel != Panel::Settings && !self.show_welcome {
+            self.color_input = None;
+            self.key_probe_task = None;
+        }
+        if self.panel != Panel::Updates {
+            self.avatar_task = None;
+            self.avatar_fetching = false;
+            self.release_author_avatar(cx);
+            self.rollback_ready = None;
+        }
+        let in_workspace = self.panel == Panel::Workspace;
+        if !(in_workspace && self.page == Page::Calculator) {
+            self.preview_cache.borrow_mut().take();
+        }
+        if !(in_workspace && matches!(self.page, Page::Converter | Page::Currency)) {
+            self.convert = None;
+            self.unit_menu = None;
+        }
+        if !(in_workspace && matches!(self.page, Page::Currency | Page::Notes)) {
+            self.notes.refresh = None;
+        }
+        if !(in_workspace && self.page == Page::Notes) {
+            self.notes.unload();
+        }
+        if !(in_workspace && self.page == Page::Programmer) {
+            self.integer = None;
+            self.operand = None;
+        }
+        if !(in_workspace && self.page == Page::Graph) {
+            self.plots = None;
+            self.graph_cache.borrow_mut().take();
+            self.graph_hover = None;
+            self.graph_drag = None;
+        }
+        if !(in_workspace && self.page == Page::Formulas) {
+            if !self.formula_inputs.is_empty() && !self.formula_id.is_empty() {
+                let values = self
+                    .formula_inputs
+                    .iter()
+                    .map(|input| input.read(cx).value().to_string())
+                    .collect();
+                self.formula_values.insert(self.formula_id.clone(), values);
+            }
+            self.formula_search = None;
+            self.formula_inputs.clear();
+            self.draft_form = None;
+        }
+        if !(in_workspace && self.page == Page::Dates) {
+            self.date_inputs = None;
+        }
+    }
+
     pub fn open_page(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        let prev_page = self.page;
         if self.page != page || self.panel != Panel::Workspace {
             self.motion_revision = self.motion_revision.wrapping_add(1);
         }
-        if self.panel == Panel::Updates {
-            self.release_author_avatar(cx);
+        if prev_page != page && matches!(prev_page, Page::Converter | Page::Currency) {
+            self.unit_menu = None;
         }
         self.page = page;
         self.notebook.workspace = page.key().into();
         self.panel = Panel::Workspace;
+        self.release_inactive_resources(cx);
         self.ensure_active_inputs(window, cx);
+        if matches!(self.page, Page::Currency | Page::Notes) {
+            self.refresh_rates_on_launch(cx);
+        }
         self.focus_page(window, cx);
         self.save();
     }
@@ -896,38 +987,41 @@ impl Calc {
         } else {
             panel
         };
-        if self.panel == Panel::Updates && next != Panel::Updates {
-            self.release_author_avatar(cx);
-        }
         self.panel = next;
+        self.release_inactive_resources(cx);
         self.ensure_active_inputs(window, cx);
-        if self.panel == Panel::Settings {
-            self.refresh_key_probe(cx);
-        }
-        if self.panel == Panel::Updates {
-            self.fetch_author_avatar(cx);
+        match self.panel {
+            Panel::Settings => self.refresh_key_probe(cx),
+            Panel::Updates => self.fetch_author_avatar(cx),
+            Panel::Workspace if matches!(self.page, Page::Currency | Page::Notes) => {
+                self.refresh_rates_on_launch(cx);
+            }
+            _ => {}
         }
         self.shortcut_capture = None;
         self.focus_page(window, cx);
     }
 
-    pub(super) fn refresh_key_probe(&self, cx: &mut Context<Self>) {
+    pub(super) fn refresh_key_probe(&mut self, cx: &mut Context<Self>) {
         if self.isolated {
             return;
         }
         let task = cx
             .background_executor()
             .spawn(async move { super::key_binding::probe() });
-        cx.spawn(async move |this, cx| {
+        self.key_probe_task = Some(cx.spawn(async move |this, cx| {
             let probe = task.await;
             let _ = this.update(cx, |app, cx| {
+                app.key_probe_task = None;
+                if app.panel != Panel::Settings && !app.show_welcome {
+                    return;
+                }
                 if app.key_probe != probe {
                     app.key_probe = probe;
                     cx.notify();
                 }
             });
-        })
-        .detach();
+        }));
     }
 
     fn release_author_avatar(&mut self, cx: &mut App) {
@@ -973,18 +1067,21 @@ impl Calc {
                 &rgba, 30, 144,
             )))
         });
-        cx.spawn(async move |this, cx| {
+        self.avatar_task = Some(cx.spawn(async move |this, cx| {
             let frames = task.await;
             let _ = this.update(cx, |app, cx| {
+                app.avatar_task = None;
                 app.avatar_fetching = false;
+                if app.panel != Panel::Updates {
+                    return;
+                }
                 if let Some(frames) = frames {
                     app.release_author_avatar(cx);
                     app.author_avatar = Some(frames);
                     cx.notify();
                 }
             });
-        })
-        .detach();
+        }));
     }
 
     pub fn focus_page(&self, window: &mut Window, cx: &mut App) {
@@ -1109,6 +1206,9 @@ impl Calc {
             let _ = this.update(cx, |app, cx| {
                 app.save();
                 app.sync_notice_timer(cx);
+                if app.notice.is_some() {
+                    cx.notify();
+                }
             });
         }));
     }
@@ -1187,6 +1287,7 @@ impl Calc {
                             div()
                                 .flex_1()
                                 .min_w(px(140.))
+                                .overflow_hidden()
                                 .text_sm()
                                 .child(self.tr(notice)),
                         )
@@ -1260,6 +1361,7 @@ impl Render for Calc {
             };
         let inner_w = (width - rail_w - hist_w - pad * 2.).max(220.);
         self.narrow_layout = compact_width || inner_w < 460. * zoom;
+        self.wide_layout = !self.narrow_layout && inner_w >= 660. * zoom;
         let min_calc_height = (height - pad * 2.).max(360.);
         let compact_calculator = window.viewport_size().height
             < px(if self.notebook.scientific { 950. } else { 750. } * zoom);

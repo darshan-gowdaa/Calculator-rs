@@ -1,7 +1,6 @@
 {
   "+ Add input": "+ Add input",
   "+ Add result": "+ Add result",
-  "+ New formula": "+ New formula",
   "+ New page": "+ New page",
   "A formula file can contain at most 200 formulas": "A formula file can contain at most 200 formulas",
   "A history backup can contain at most 500 entries.": "A history backup can contain at most 500 entries.",
@@ -55,6 +54,7 @@
   "Checking…": "Checking…",
   "Checks at most once a day while calculator-rs is open. Updates are verified before installation and take effect after a restart.": "Checks at most once a day while calculator-rs is open. Updates are verified before installation and take effect after a restart.",
   "Clear": "Clear",
+  "Clear bits": "Clear bits",
   "Clear history": "Clear history",
   "Clear history?": "Clear history?",
   "Clear memory": "Clear memory",
@@ -205,6 +205,7 @@
   "Invalid target unit": "Invalid target unit",
   "Invalid update version response": "Invalid update version response",
   "Invalid variable name: {name}": "Invalid variable name: {name}",
+  "Invert bits": "Invert bits",
   "Joule": "Joule",
   "Keep calculator-rs up to date automatically?": "Keep calculator-rs up to date automatically?",
   "Kelvin": "Kelvin",

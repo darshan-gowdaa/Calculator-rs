@@ -1,6 +1,7 @@
 use super::{
     app::{Calc, Field},
-    theme::{AlignStart, column, row},
+    m3,
+    theme::{AlignStart, column, icon, icon_badge, row},
 };
 use calculator_rs::{
     formulas::{self, Format, Formula, Kind},
@@ -93,6 +94,27 @@ impl DraftOutput {
     }
 }
 
+fn formula_icon(formula: &Formula) -> &'static str {
+    match formula.id.as_str() {
+        "loan" | "savings" | "pay" => "wallet",
+        "compound" | "margin" | "change" => "trending",
+        "vat_add" | "vat_remove" | "discount" | "share" => "percent",
+        "bill" | "unit_price" => "receipt",
+        "fuel" => "car",
+        "travel" => "clock",
+        "electricity" => "bolt",
+        "bmi" => "heart",
+        "between" | "add_days" | "add_workdays" | "add_months" | "age" => "dates",
+        _ => match formula.category.as_str() {
+            "Finance" => "wallet",
+            "Dates" => "dates",
+            "Health" => "heart",
+            "Everyday" => "receipt",
+            _ => "sparkles",
+        },
+    }
+}
+
 impl Calc {
     pub fn formula(&self) -> Option<&Formula> {
         formulas::builtins()
@@ -129,106 +151,153 @@ impl Calc {
         };
         let p = self.palette;
         let query = i18n::fold(&formula_search.read(cx).value());
-        let library = formulas::builtins()
+        let library: Vec<&Formula> = formulas::builtins()
             .iter()
             .chain(&self.notebook.formulas)
             .filter(|f| {
                 let matches = |text: &str| i18n::fold(&self.tr(text)).contains(&query);
                 matches(&f.name) || matches(&f.category) || matches(&f.description)
-            });
-        column()
-            .gap_4()
-            .child(
-                row()
-                    .gap_2()
-                    .flex_wrap()
-                    .child(self.title("Formulas"))
-                    .child(div().flex_1())
-                    .child(self.button(
-                        "import-formulas",
-                        self.tr("Import"),
-                        false,
-                        cx,
-                        |app, window, cx| app.formula_file(false, window, cx),
-                    ))
-                    .when(!self.notebook.formulas.is_empty(), |r| {
-                        r.child(self.button(
-                            "export-formulas",
-                            self.tr("Export"),
-                            false,
-                            cx,
-                            |app, window, cx| app.formula_file(true, window, cx),
-                        ))
-                    })
-                    .child(self.button(
-                        "new-formula",
-                        self.tr("+ New formula"),
-                        true,
-                        cx,
-                        |app, window, cx| {
-                            app.edit_formula(Formula::blank(app.notebook.language), window, cx);
-                        },
-                    )),
-            )
-            .child(div().max_w(px(400.)).child(self.entry(formula_search)))
-            .child(
-                div()
-                    .id("formula-library")
-                    .max_h(px(205.))
-                    .overflow_y_scroll()
-                    .child(row().gap_2().flex_wrap().children(library.map(|f| {
-                        let id = f.id.clone();
-                        self.button(
-                            SharedString::from(format!("pick-formula-{id}")),
-                            self.tr(&f.name),
-                            self.formula_id == id,
-                            cx,
-                            move |app, window, cx| {
-                                let values = app
-                                    .formula_inputs
-                                    .iter()
-                                    .map(|input| input.read(cx).value().to_string())
-                                    .collect();
-                                app.formula_values.insert(app.formula_id.clone(), values);
-                                app.formula_id.clone_from(&id);
-                                app.reset_formula_inputs(window, cx);
-                            },
-                        )
-                    }))),
-            )
-            .when_some(self.formula(), |c, formula| {
-                let builtin = formulas::is_builtin(&formula.id);
-                let run = formulas::run(
-                    formula,
-                    &self
-                        .formula_inputs
-                        .iter()
-                        .map(|input| input.read(cx).value().to_string())
-                        .collect::<Vec<_>>(),
-                    calculator_rs::engine::Context {
-                        today: Some(calculator_rs::dates::today()),
-                        ..self.notebook.context()
-                    },
-                );
-                let detail = p
-                    .card()
-                    .p_4()
-                    .gap_3()
-                    .child(
-                        row()
-                            .gap_2()
-                            .flex_wrap()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .text_lg()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(self.tr(&formula.name)),
+            })
+            .collect();
+        let lib_len = library.len();
+        let list_panel = column().gap_3().child(self.entry(formula_search)).child(
+            div()
+                .id("formula-library")
+                .max_h(px(if self.wide_layout { 540. } else { 220. }))
+                .overflow_y_scroll()
+                .child(
+                    column()
+                        .gap(px(3.))
+                        .children(library.into_iter().enumerate().map(|(i, f)| {
+                            let id = f.id.clone();
+                            let selected = self.formula_id == id;
+                            let glyph = formula_icon(f);
+                            let category = self.tr(&f.category);
+                            m3::tile_corners(
+                                self.control(
+                                    SharedString::from(format!("pick-formula-{id}")),
+                                    row()
+                                        .w_full()
+                                        .min_w_0()
+                                        .gap_3()
+                                        .child(icon_badge(
+                                            glyph,
+                                            34.,
+                                            17.,
+                                            if selected { p.accent } else { p.panel },
+                                            if selected { p.accent_text } else { p.accent },
+                                        ))
+                                        .child(
+                                            column()
+                                                .flex_1()
+                                                .min_w_0()
+                                                .items_start()
+                                                .child(
+                                                    div()
+                                                        .w_full()
+                                                        .min_w_0()
+                                                        .overflow_hidden()
+                                                        .text_sm()
+                                                        .font_weight(if selected {
+                                                            FontWeight::SEMIBOLD
+                                                        } else {
+                                                            FontWeight::NORMAL
+                                                        })
+                                                        .child(self.tr(&f.name)),
+                                                )
+                                                .when(!category.is_empty(), |c| {
+                                                    c.child(
+                                                        div()
+                                                            .text_xs()
+                                                            .text_color(if selected {
+                                                                p.selected_text
+                                                            } else {
+                                                                p.muted
+                                                            })
+                                                            .child(category),
+                                                    )
+                                                }),
+                                        ),
+                                    selected,
+                                    cx,
+                                    move |app, window, cx| {
+                                        let values = app
+                                            .formula_inputs
+                                            .iter()
+                                            .map(|input| input.read(cx).value().to_string())
+                                            .collect();
+                                        app.formula_values.insert(app.formula_id.clone(), values);
+                                        app.formula_id.clone_from(&id);
+                                        app.reset_formula_inputs(window, cx);
+                                    },
+                                )
+                                .w_full()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .justify_start()
+                                .px_3()
+                                .py_2(),
+                                m3::list_corners(i, lib_len),
+                                selected,
                             )
-                            .child(self.button(
+                        })),
+                ),
+        );
+        let detail_panel = self.formula().map(|formula| {
+            let builtin = formulas::is_builtin(&formula.id);
+            let glyph = formula_icon(formula);
+            let run = formulas::run(
+                formula,
+                &self
+                    .formula_inputs
+                    .iter()
+                    .map(|input| input.read(cx).value().to_string())
+                    .collect::<Vec<_>>(),
+                calculator_rs::engine::Context {
+                    today: Some(calculator_rs::dates::today()),
+                    ..self.notebook.context()
+                },
+            );
+            p.card()
+                .p_5()
+                .gap_4()
+                .child(
+                    row()
+                        .gap_3()
+                        .flex_wrap()
+                        .child(icon_badge(glyph, 42., 21., p.hero, p.hero_text))
+                        .child(
+                            column()
+                                .flex_1()
+                                .min_w(px(120.))
+                                .gap(px(2.))
+                                .child(
+                                    div()
+                                        .text_lg()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child(self.tr(&formula.name)),
+                                )
+                                .when(!formula.category.is_empty(), |c| {
+                                    c.child(
+                                        div()
+                                            .self_start()
+                                            .px_2()
+                                            .py(px(1.))
+                                            .rounded(m3::RADIUS_FULL)
+                                            .bg(p.tertiary)
+                                            .text_color(p.tertiary_text)
+                                            .text_xs()
+                                            .child(self.tr(&formula.category)),
+                                    )
+                                }),
+                        )
+                        .child(
+                            self.control(
                                 "edit-formula",
-                                self.tr(if builtin { "Customize" } else { "Edit" }),
+                                row()
+                                    .gap_1()
+                                    .child(icon("edit", p.text).size(px(14.)))
+                                    .child(self.tr(if builtin { "Customize" } else { "Edit" })),
                                 false,
                                 cx,
                                 move |app, window, cx| {
@@ -241,11 +310,18 @@ impl Calc {
                                         app.edit_formula(draft, window, cx);
                                     }
                                 },
-                            ))
-                            .when(!builtin, |r| {
-                                r.child(self.button(
+                            )
+                            .rounded(m3::RADIUS_FULL)
+                            .text_xs(),
+                        )
+                        .when(!builtin, |r| {
+                            r.child(
+                                self.control(
                                     "delete-formula",
-                                    self.tr("Delete"),
+                                    row()
+                                        .gap_1()
+                                        .child(icon("trash", p.danger).size(px(14.)))
+                                        .child(self.tr("Delete")),
                                     false,
                                     cx,
                                     |app, window, cx| {
@@ -272,12 +348,17 @@ impl Calc {
                                                     {
                                                         app.draft_form = None;
                                                     }
-                                                    if let Some(first) =
-                                                        formulas::builtins().first()
+                                                    if app.formula_id == id
+                                                        && let Some(first) =
+                                                            formulas::builtins().first()
                                                     {
                                                         app.formula_id.clone_from(&first.id);
                                                     }
-                                                    app.reset_formula_inputs(window, cx);
+                                                    if app.panel == super::app::Panel::Workspace
+                                                        && app.page == super::app::Page::Formulas
+                                                    {
+                                                        app.reset_formula_inputs(window, cx);
+                                                    }
                                                     app.save();
                                                     cx.notify();
                                                 });
@@ -285,39 +366,45 @@ impl Calc {
                                         })
                                         .detach();
                                     },
-                                ))
+                                )
+                                .text_color(p.danger)
+                                .rounded(m3::RADIUS_FULL)
+                                .text_xs(),
+                            )
+                        }),
+                )
+                .when(!formula.description.is_empty(), |c| {
+                    c.child(p.label(self.tr(&formula.description)))
+                })
+                .child(
+                    row().items_start().gap_3().flex_wrap().children(
+                        formula
+                            .inputs
+                            .iter()
+                            .zip(&self.formula_inputs)
+                            .zip(run.inputs)
+                            .map(|((field, input), evaluated)| {
+                                column()
+                                    .flex_1()
+                                    .min_w(px(140.))
+                                    .gap_1()
+                                    .child(p.label(self.tr(&field.label)))
+                                    .child(self.entry(input))
+                                    .when_some(evaluated.err(), |c, error| {
+                                        c.child(
+                                            div()
+                                                .text_sm()
+                                                .text_color(p.danger)
+                                                .child(self.tr(error)),
+                                        )
+                                    })
                             }),
-                    )
-                    .when(!formula.description.is_empty(), |c| {
-                        c.child(p.label(self.tr(&formula.description)))
-                    })
-                    .child(
-                        row().items_start().gap_3().flex_wrap().children(
-                            formula
-                                .inputs
-                                .iter()
-                                .zip(&self.formula_inputs)
-                                .zip(run.inputs)
-                                .map(|((field, input), evaluated)| {
-                                    column()
-                                        .flex_1()
-                                        .min_w(px(140.))
-                                        .gap_1()
-                                        .child(p.label(self.tr(&field.label)))
-                                        .child(self.entry(input))
-                                        .when_some(evaluated.err(), |c, error| {
-                                            c.child(
-                                                div()
-                                                    .text_sm()
-                                                    .text_color(p.danger)
-                                                    .child(self.tr(error)),
-                                            )
-                                        })
-                                }),
-                        ),
-                    )
-                    .children(formula.outputs.iter().zip(run.outputs).enumerate().map(
+                    ),
+                )
+                .child(column().gap(px(3.)).children(
+                    formula.outputs.iter().zip(run.outputs).enumerate().map(
                         |(i, (output, result))| {
+                            let out_count = formula.outputs.len();
                             let value = result.and_then(|value| {
                                 formulas::format(
                                     value,
@@ -326,7 +413,7 @@ impl Calc {
                                     self.notebook.numbers,
                                 )
                             });
-                            let result = match value {
+                            let result_view = match value {
                                 Ok(value) => {
                                     let unit = self.tr(&output.unit);
                                     let text = if unit.is_empty() {
@@ -343,8 +430,9 @@ impl Calc {
                                                 .flex_1()
                                                 .min_w(px(120.))
                                                 .overflow_hidden()
-                                                .text_color(p.accent)
-                                                .text_size(rems(1.6))
+                                                .text_color(p.hero_text)
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .text_size(rems(1.5))
                                                 .child(text),
                                         )
                                         .child(
@@ -360,22 +448,102 @@ impl Calc {
                                                     app.notice = Some(app.tr("Result copied"));
                                                 },
                                             )
-                                            .flex_shrink_0(),
+                                            .flex_shrink_0()
+                                            .rounded(m3::RADIUS_FULL)
+                                            .text_xs(),
                                         )
                                 }
                                 Err(error) => row().text_color(p.danger).child(self.tr(error)),
                             };
-                            column()
-                                .gap_1()
-                                .border_t_1()
-                                .border_color(p.line)
-                                .pt_3()
-                                .child(p.label(self.tr(&output.label)))
-                                .child(result)
+                            m3::tile_corners(
+                                column()
+                                    .bg(p.hero)
+                                    .p_3()
+                                    .gap_1()
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(p.hero_text)
+                                            .opacity(0.85)
+                                            .child(self.tr(&output.label)),
+                                    )
+                                    .child(result_view),
+                                m3::list_corners(i, out_count),
+                                false,
+                            )
+                            .when(p.high_contrast, |c| c.border_1().border_color(p.line))
                         },
-                    ));
-                c.child(detail)
-            })
+                    ),
+                ))
+        });
+        let body: AnyElement = if self.wide_layout {
+            row()
+                .items_start()
+                .gap_4()
+                .child(list_panel.w(px(300.)).flex_shrink_0())
+                .when_some(detail_panel, |r, detail| r.child(detail.flex_1().min_w_0()))
+                .into_any_element()
+        } else {
+            column()
+                .gap_4()
+                .child(list_panel)
+                .when_some(detail_panel, Div::child)
+                .into_any_element()
+        };
+        column()
+            .gap_4()
+            .child(
+                row()
+                    .gap_2()
+                    .flex_wrap()
+                    .child(self.page_header("formulas", "Formulas"))
+                    .child(div().flex_1())
+                    .child(
+                        self.control(
+                            "import-formulas",
+                            row()
+                                .gap_1()
+                                .child(icon("upload", p.text).size(px(15.)))
+                                .child(self.tr("Import")),
+                            false,
+                            cx,
+                            |app, window, cx| app.formula_file(false, window, cx),
+                        )
+                        .rounded(m3::RADIUS_FULL)
+                        .text_xs(),
+                    )
+                    .when(!self.notebook.formulas.is_empty(), |r| {
+                        r.child(
+                            self.control(
+                                "export-formulas",
+                                row()
+                                    .gap_1()
+                                    .child(icon("download", p.text).size(px(15.)))
+                                    .child(self.tr("Export")),
+                                false,
+                                cx,
+                                |app, window, cx| app.formula_file(true, window, cx),
+                            )
+                            .rounded(m3::RADIUS_FULL)
+                            .text_xs(),
+                        )
+                    })
+                    .child(
+                        self.accent_button(
+                            "new-formula",
+                            row()
+                                .gap_1()
+                                .child(icon("plus", p.accent_text).size(px(15.)))
+                                .child(self.tr("New formula")),
+                            cx,
+                            |app, window, cx| {
+                                app.edit_formula(Formula::blank(app.notebook.language), window, cx);
+                            },
+                        )
+                        .text_xs(),
+                    ),
+            )
+            .child(body)
             .into_any_element()
     }
 

@@ -1,11 +1,16 @@
+mod about;
 mod app;
 mod calculator;
 mod colors;
+mod currency;
+mod dates_ui;
 mod formulas;
+mod graph;
 mod history_display;
 mod key_binding;
 mod m3;
 mod notes;
+mod programmer_ui;
 mod screenshot;
 mod settings;
 mod shortcuts;

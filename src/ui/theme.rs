@@ -75,6 +75,36 @@ pub(super) fn icon_bytes(path: &str) -> Option<&'static [u8]> {
             r#"<path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l3 2"/>"#
         ),
         "check" => outline!(r#"<path d="M5 13l4 4L19 7"/>"#),
+        "wallet" => outline!(
+            r#"<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M16 12.5h3.5M4.5 6l12-2.5v2.5"/>"#
+        ),
+        "trending" => outline!(r#"<path d="M3 17l6-6 4 4 8-8m-6 0h6v6"/>"#),
+        "percent" => outline!(
+            r#"<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.2"/><circle cx="17" cy="17" r="2.2"/>"#
+        ),
+        "receipt" => outline!(
+            r#"<path d="M6 3v18l3-2 3 2 3-2 3 2V3l-3 2-3-2-3 2-3-2Zm3 6h6M9 13h4"/>"#
+        ),
+        "car" => outline!(
+            r#"<path d="M5 11l2-5h10l2 5M4 11h16v6H4z"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/>"#
+        ),
+        "clock" => outline!(r#"<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>"#),
+        "bolt" => outline!(r#"<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>"#),
+        "heart" => outline!(
+            r#"<path d="M12 20s-7-4.5-8.5-9A4.8 4.8 0 0 1 12 6.5 4.8 4.8 0 0 1 20.5 11c-1.5 4.5-8.5 9-8.5 9Z"/>"#
+        ),
+        "plus" => outline!(r#"<path d="M12 5v14M5 12h14"/>"#),
+        "edit" => outline!(
+            r#"<path d="M15 4 20 9 9 20H4v-5L15 4Zm-2 2 5 5"/>"#
+        ),
+        "trash" => outline!(
+            r#"<path d="M4 7h16m-10 4v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/>"#
+        ),
+        "upload" => outline!(r#"<path d="M12 16V4m-5 5 5-5 5 5M4 20h16"/>"#),
+        "download" => outline!(r#"<path d="M12 4v12m-5-5 5 5 5-5M4 20h16"/>"#),
+        "sparkles" => outline!(
+            r#"<path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3Zm6.5 12 .8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"/>"#
+        ),
         _ => return None,
     })
 }
@@ -267,6 +297,24 @@ pub(super) fn row() -> Div {
 
 pub(super) fn column() -> Div {
     div().flex().flex_col()
+}
+
+pub(super) fn icon_badge(
+    glyph: &'static str,
+    size_px: f32,
+    icon_px: f32,
+    bg: Rgba,
+    fg: Rgba,
+) -> Div {
+    div()
+        .size(px(size_px))
+        .flex_shrink_0()
+        .rounded(px(size_px * 0.5))
+        .bg(bg)
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(glyph, fg).size(px(icon_px)))
 }
 
 #[cfg(test)]

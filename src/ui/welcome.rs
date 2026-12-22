@@ -37,6 +37,7 @@ impl Calc {
         self.notebook.welcome_seen = true;
         self.show_welcome = false;
         self.motion_revision = self.motion_revision.wrapping_add(1);
+        self.release_inactive_resources(cx);
         self.save();
         self.focus_page(window, cx);
         cx.notify();

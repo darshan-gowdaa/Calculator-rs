@@ -531,3 +531,58 @@ fn notes_sum_overflow_and_history_delete_do_not_panic(cx: &mut TestAppContext) {
     visual.run_until_parked();
     visual.update(|w, cx| w.draw(cx).clear());
 }
+
+#[gpui::test]
+fn inactive_tab_resources_and_workers_unload_on_switch(cx: &mut TestAppContext) {
+    let (window, view) = demo(cx);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    for page in [
+        Page::Converter,
+        Page::Programmer,
+        Page::Graph,
+        Page::Formulas,
+        Page::Notes,
+        Page::Dates,
+        Page::Currency,
+    ] {
+        visual.update(|w, cx| {
+            view.update(cx, |app, cx| {
+                app.open_page(page, w, cx);
+                if page == Page::Notes {
+                    app.request_rates(cx, || None);
+                    assert!(app.notes.refresh.is_some());
+                }
+            });
+        });
+        visual.update(|w, cx| {
+            view.update(cx, |app, cx| app.open_page(Page::Calculator, w, cx));
+        });
+        view.read_with(&visual, |app, _| {
+            assert!(app.convert.is_none());
+            assert!(app.integer.is_none());
+            assert!(app.operand.is_none());
+            assert!(app.plots.is_none());
+            assert!(app.graph_cache.borrow().is_none());
+            assert!(app.formula_search.is_none());
+            assert!(app.formula_inputs.is_empty());
+            assert!(app.draft_form.is_none());
+            assert!(app.date_inputs.is_none());
+            assert!(app.notes.input.is_none());
+            assert!(app.notes.refresh.is_none());
+        });
+    }
+    visual.update(|w, cx| {
+        view.update(cx, |app, cx| app.open_panel(super::Panel::Settings, w, cx));
+    });
+    view.read_with(&visual, |app, _| assert!(app.color_input.is_some()));
+    visual.update(|w, cx| {
+        view.update(cx, |app, cx| app.open_page(Page::Calculator, w, cx));
+    });
+    view.read_with(&visual, |app, _| {
+        assert!(app.color_input.is_none());
+        assert!(app.key_probe_task.is_none());
+        assert!(app.avatar_task.is_none());
+        assert!(app.author_avatar.is_none());
+        assert!(app.rollback_ready.is_none());
+    });
+}

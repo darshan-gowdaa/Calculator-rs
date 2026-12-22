@@ -148,7 +148,7 @@ Everything sits one click (`Ctrl+1` .. `Ctrl+8`) away without switching apps.
       <br/>
       <strong>Math Notes</strong>
       <br/>
-      <sub>20%+ faster zero-alloc line evaluation, live named variables, inline mixed units & currency, and running Sum pill.</sub>
+      <sub>Zero-alloc line evaluation, live named variables, inline mixed units & currency, and running Sum pill.</sub>
     </td>
     <td width="33%" align="center">
       <img src="docs/images/graph-light.png" alt="Graph Workspace" />
@@ -225,7 +225,7 @@ Measured side by side on the same Windows 11 x86_64 machine comparing **calculat
 | --- | --- | --- |
 | Standard, Scientific, Programmer, Graphing, Date, Currency & 13 Unit Categories | Yes (all 8 workspaces) | Yes (all equivalent modes & converters) |
 | Exact Decimal Precision & Fraction Display | 28-digit fixed `Decimal` + mixed fractions (`= 1 2/3`) | Arbitrary/32+ digit float + decimal output only |
-| Interactive Math Notes (variables, inline mixed units & currency, running Sum) | Built in (`Ctrl+6`, 20%+ lighter cached evaluation) | Not included |
+| Interactive Math Notes (variables, inline mixed units & currency, running Sum) | Built in (`Ctrl+6`, cached zero-alloc evaluation) | Not included |
 | Custom Reusable Formulas & Built-in Finance Templates | Built in (`Ctrl+5`, JSON import/export) | Not included |
 | Live Multi-Currency & All-Unit Comparison Table | Built in (scrollable ~30-currency list + live comparisons) | Single source-to-target conversion only |
 | Numpad / Keyboard On-Screen Key Animation | M3 Expressive shape morph & tonal flash on keypress | Standard focus/hover highlight only |
@@ -241,10 +241,10 @@ Values reflect 3 consecutive launch passes measured at idle (~1.8s after window 
 
 | Metric | calculator-rs v0.1.0 | Windows Calculator (`11.2607.0.0`) | Notes |
 | --- | --- | --- | --- |
-| **Installer / Package Size** | **6.3 MiB** (`6,628,510 B` setup) / **5.9 MiB** (`.zip`) | **18.2 MiB** (`19,065,228 B` Appx package) | Pre-installed Store Appx also relies on shared OS XAML/WinUI frameworks |
-| **Installed Binary Footprint** | **14.0 MiB** (`14,672,384 B` single `.exe`) | **18.2 MiB** Appx + system WinUI runtime | Standalone LTO binary with zero OS framework dependencies |
-| **Cold / Warm Launch to Window** | **321 ms** cold / **193 ms** warm (`192–194 ms`) | **216 ms** median | Measured via `MainWindowHandle` ready time |
-| **Working Set RAM (Idle)** | **~97.5 MiB** (`101.9–102.5 MB`) | **~112.2 MiB** | `mimalloc` + deferred workspace inputs (`WorkingSet64`) |
+| **Installer / Package Size** | **6.4 MiB** (`6,704,946 B` setup) / **5.9 MiB** (`6,229,539 B` `.zip`) | **18.2 MiB** (`19,065,228 B` Appx package) | Pre-installed Store Appx also relies on shared OS XAML/WinUI frameworks |
+| **Installed Binary Footprint** | **14.3 MiB** (`14,949,376 B` single `.exe`) | **18.2 MiB** Appx + system WinUI runtime | Standalone LTO binary with zero OS framework dependencies |
+| **Cold / Warm Launch to Window** | **402 ms** cold / **224–247 ms** warm | **216 ms** median | Measured via `MainWindowHandle` ready time |
+| **Working Set RAM (Idle)** | **~106.9 MiB** (`111.9–112.3 MB`) | **~112.2 MiB** | `mimalloc` + deferred workspace inputs (`WorkingSet64`) |
 | **Active Idle Threads** | **21 threads** | **27 threads** | Fewer background runtime threads in `calculator-rs` |
 
 ---

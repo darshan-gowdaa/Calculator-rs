@@ -71,6 +71,13 @@ impl Editor {
             .get_or_insert_with(|| Self::input(book, window, cx))
     }
 
+    pub fn unload(&mut self) {
+        self.input = None;
+        self.cursor = 0;
+        self.inactive.clear();
+        self.sheet_cache.borrow_mut().take();
+    }
+
     fn input(
         book: &mut Notebook,
         window: &mut Window,
