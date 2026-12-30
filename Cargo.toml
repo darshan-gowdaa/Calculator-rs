@@ -28,7 +28,7 @@ tempfile = "3"
 rfd = "0.18.0"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "ico"] }
 gpui-kit-material-color = { version = "0.1.1", default-features = false, features = ["dynamic"] }
-mimalloc = { version = "0.1", default-features = false }
+mimalloc = { version = "3.7", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
 # GPUI 0.2.2 brings in xattr 0.2, which still uses Linux's old ENOATTR alias.
